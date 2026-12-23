@@ -261,9 +261,7 @@ describe("creating a build", () => {
 
     expect(await screen.findByLabelText("Use the rendered image")).toBeChecked()
     await new Promise((resolve) => setTimeout(resolve, 50))
-    await knownBug("the button has no type, so it submits the form", () =>
-      expect(forms).toHaveLength(0)
-    )
+    expect(forms).toHaveLength(0)
   })
 
   it("uses a render of one of the blueprints as the cover of a book", async () => {

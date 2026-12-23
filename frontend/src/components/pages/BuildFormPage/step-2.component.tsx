@@ -92,7 +92,7 @@ const Step2: React.FC<IStep2Props> = (props) => {
             </Stacker>
           </Button>
           {page === "data" && (
-            <S.TextButton onClick={() => setPage("cover")}>
+            <S.TextButton type="button" onClick={() => setPage("cover")}>
               pick cover image
             </S.TextButton>
           )}
