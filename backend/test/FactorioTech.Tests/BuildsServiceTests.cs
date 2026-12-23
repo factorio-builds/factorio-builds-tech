@@ -229,4 +229,29 @@ public class BuildsServiceTests : IClassFixture<TestDatabase>, IAsyncLifetime
         build.UpdatedAt.ToDateTimeUtc().Should().BeAfter(existing.UpdatedAt.ToDateTimeUtc());
         build.Tags!.Should().BeEquivalentTo("/belt/balancer", "/state/mid game", "/production/smelting");
     }
+
+    [Theory]
+    [Trait("Type", "Slow")]
+    [InlineData("simple", 1)]
+    [InlineData("simp", 1)]
+    [InlineData("(simple)", 1)]
+    [InlineData("simple\\ & !", 1)]
+    [InlineData("nothing", 0)]
+    [InlineData("(", 0)]
+    [InlineData("'\\:*", 0)]
+    public async Task GetBuilds_ShouldAcceptAnySearchTerm(string search, int expectedCount)
+    {
+        await new BuildBuilder()
+            .WithPayload(b => b.WithEncoded(TestData.SimpleBlueprintEncoded).WithRandomHash())
+            .WithOwner()
+            .Save(dbContext);
+
+        var (builds, _, _) = await service.GetBuilds(
+            (1, 100),
+            (BuildService.SortField.Created, BuildService.SortDirection.Asc),
+            Array.Empty<string>(),
+            search, null, null);
+
+        builds.Should().HaveCount(expectedCount);
+    }
 }

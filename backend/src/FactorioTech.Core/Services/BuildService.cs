@@ -148,7 +148,10 @@ public partial class BuildService
 
         if (!string.IsNullOrEmpty(search))
         {
-            query = query.Where(x => x.SearchVector!.Matches(EF.Functions.ToTsQuery("english", BuildSearchQuery(search))));
+            var searchQuery = BuildSearchQuery(search);
+            query = searchQuery.Length > 0
+                ? query.Where(x => x.SearchVector!.Matches(EF.Functions.ToTsQuery("english", searchQuery)))
+                : query.Where(_ => false);
         }
 
         query = sort switch
@@ -177,10 +180,10 @@ public partial class BuildService
     private static string BuildSearchQuery(string input)
     {
         // note: we're not using `websearch_to_tsquery` (or similar)
-        // because we want to get prefix matching.
-        var words = Regex.Replace(input, "[:|&+!*<>'\\-\"\\.]", string.Empty)
-            .Split(" ")
-            .Where(x => !string.IsNullOrWhiteSpace(x))
+        // because we want to get prefix matching. to_tsquery raises a syntax error on any operator it
+        // can't parse, so only letters, digits and underscores make it into the query.
+        var words = Regex.Matches(input, @"[\p{L}\p{M}\p{N}_]+")
+            .Select(m => m.Value)
             .Select(x => $"{x}:*");
 
         return string.Join(" | ", words);
