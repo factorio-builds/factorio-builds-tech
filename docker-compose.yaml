@@ -114,14 +114,14 @@ services:
       - fbsr
 
   fbsr:
+    # the bundled WebP encoder has no arm64 Linux build
+    platform: linux/amd64
     build:
       context: fbsr
     ports:
       - "8080:8080"
     environment:
       FACTORIO_INSTALL: /mnt/factorio
-      MODPORTAL_USERNAME: ${MODPORTAL_USERNAME:-}
-      MODPORTAL_PASSWORD: ${MODPORTAL_PASSWORD:-}
     volumes:
       # Factorio install — RW because FBSR shells out to the binary to dump
       # data.raw on first build (writes under script-output/).

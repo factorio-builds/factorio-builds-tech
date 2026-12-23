@@ -5,8 +5,6 @@ set -euo pipefail
 #
 # Required env (only on the FIRST start of a fresh ${FBSR_DATA} volume):
 #   FACTORIO_INSTALL    — path to a Factorio install root (must contain bin/, data/)
-#   MODPORTAL_USERNAME  — Factorio mod portal account (downloads space-age, quality, …)
-#   MODPORTAL_PASSWORD  — mod portal password
 #
 # Optional:
 #   FBSR_WEBAPI_PORT    — defaults to 8080
@@ -22,12 +20,12 @@ cd "${FBSR_DATA}"
 
 fbsr() {
     # Always run from $FBSR_DATA so config.json + profiles/ resolve there.
-    # -q to silence Maven's transitive download chatter; the FBSR app itself
-    # logs via slf4j to stdout.
-    mvn -q -B -f "${FBSR_HOME}/pom.xml" -o exec:java -Dexec.args="$*"
+    java -cp "${FBSR_HOME}/classes:${FBSR_HOME}/lib/*" com.demod.fbsr.FBSRMain "$@"
 }
 
 write_initial_config() {
+    # Upstream requires mod portal credentials to be set, but only uses them to
+    # download third-party mods. The vanilla profile has none.
     cat > "${FBSR_DATA}/config.json" <<EOF
 {
     "discord": { "enabled": false },
@@ -44,11 +42,11 @@ write_initial_config() {
     },
     "factorio": {
         "install": "${FACTORIO_INSTALL:-}",
-        "executable": ""
+        "executable": null
     },
     "modportal": {
-        "username": "${MODPORTAL_USERNAME:-}",
-        "password": "${MODPORTAL_PASSWORD:-}"
+        "username": "${MODPORTAL_USERNAME:-unused}",
+        "password": "${MODPORTAL_PASSWORD:-unused}"
     }
 }
 EOF
@@ -64,8 +62,6 @@ needs_build() {
 if [[ ! -f "${FBSR_DATA}/config.json" ]]; then
     echo ">>> fbsr: first run on this volume — writing config.json"
     : "${FACTORIO_INSTALL:?FACTORIO_INSTALL must be set on first run (path to factorio install root)}"
-    : "${MODPORTAL_USERNAME:?MODPORTAL_USERNAME must be set on first run}"
-    : "${MODPORTAL_PASSWORD:?MODPORTAL_PASSWORD must be set on first run}"
     write_initial_config
 fi
 
@@ -75,8 +71,10 @@ if needs_build; then
         fbsr profile-default-vanilla
     fi
     # Asset build can be heap-hungry. Override JAVA_TOOL_OPTIONS for this step.
-    JAVA_TOOL_OPTIONS="-Xmx${FBSR_BUILD_HEAP:-12g}" fbsr build "${PROFILE}"
+    JAVA_TOOL_OPTIONS="-Xmx${FBSR_BUILD_HEAP:-5g}" fbsr build "${PROFILE}"
 fi
 
 echo ">>> fbsr: starting bot (Web API on :${WEBAPI_PORT})"
-exec mvn -q -B -f "${FBSR_HOME}/pom.xml" -o exec:java -Dexec.args="bot-run ${PROFILE}"
+# bot-run stops when it reads anything from stdin, including the end of file that
+# a container without a terminal gives it. This stdin stays open and silent.
+exec java -cp "${FBSR_HOME}/classes:${FBSR_HOME}/lib/*" com.demod.fbsr.FBSRMain bot-run "${PROFILE}" < <(exec sleep infinity)
