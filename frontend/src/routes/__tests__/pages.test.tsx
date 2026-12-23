@@ -31,6 +31,9 @@ function serveBuild() {
 
 beforeEach(() => {
   stubImage()
+  server.use(
+    http.get("*/api/auth/me", () => HttpResponse.json(null, { status: 401 }))
+  )
 
   // The root route renders <html>, and React warns that it is inside a <div>.
   const log = console.error
@@ -40,6 +43,22 @@ beforeEach(() => {
 })
 
 describe("pages", () => {
+  it("show the user of the session", async () => {
+    server.use(
+      http.get("*/api/auth/me", () =>
+        HttpResponse.json({
+          user: { sub: "1", username: "alice" },
+          accessToken: "access",
+        })
+      )
+    )
+
+    await open("/about")
+
+    expect(await screen.findByText("Add a build")).toBeInTheDocument()
+    expect(screen.queryByText("Login")).not.toBeInTheDocument()
+  })
+
   it("/ lists the builds", async () => {
     server.use(
       http.get(api("/builds"), () =>
