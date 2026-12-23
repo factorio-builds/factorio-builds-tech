@@ -133,7 +133,9 @@ async function handleCallback(request: Request): Promise<Response> {
   const config = await getOidcConfig()
   const tokens = await client.authorizationCodeGrant(
     config,
-    new URL(request.url),
+    // TLS terminates at the proxy, so request.url is http:// here. openid-client
+    // derives the redirect_uri from this URL and it has to match the one we sent.
+    new URL(`${REDIRECT_PATH}${new URL(request.url).search}`, publicRuntimeConfig.webUrl),
     {
       expectedState: tx.state,
       pkceCodeVerifier: tx.code_verifier,

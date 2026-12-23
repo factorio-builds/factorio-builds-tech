@@ -7,7 +7,11 @@ import { Route } from "../api/auth.$"
 
 const issuer = publicRuntimeConfig.identityUrl
 
-function call(action: string, cookies: Record<string, string> = {}) {
+function call(
+  action: string,
+  cookies: Record<string, string> = {},
+  origin = publicRuntimeConfig.webUrl
+) {
   const [name] = action.split("?")
   const { GET } = (
     Route.options as unknown as {
@@ -24,7 +28,7 @@ function call(action: string, cookies: Record<string, string> = {}) {
 
   return GET({
     params: { _splat: name },
-    request: new Request(`${publicRuntimeConfig.webUrl}/api/auth/${action}`, {
+    request: new Request(`${origin}/api/auth/${action}`, {
       headers: {
         cookie: Object.entries(cookies)
           .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
@@ -154,6 +158,31 @@ describe("callback", () => {
       user: { sub: "1", username: "alice" },
       accessToken: "access",
     })
+  })
+
+  it("sends the public redirect URI behind a proxy", async () => {
+    let redirectUri: string | null = null
+    server.use(
+      http.post(`${issuer}/connect/token`, async ({ request }) => {
+        redirectUri = new URLSearchParams(await request.text()).get(
+          "redirect_uri"
+        )
+        return HttpResponse.json({
+          access_token: "access",
+          token_type: "Bearer",
+          id_token: idToken(),
+        })
+      })
+    )
+    const { tx, state } = await login()
+
+    await call(
+      `callback?code=abc&state=${state}`,
+      { auth_tx: tx },
+      "http://web:3000"
+    )
+
+    expect(redirectUri).toBe(`${publicRuntimeConfig.webUrl}/api/auth/callback`)
   })
 
   it("rejects another state", async () => {
