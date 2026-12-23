@@ -225,11 +225,26 @@ public class BuildEndpointsTests
         var (owner, user) = await api.CreateUser();
         await owner.CreateBuild();
         var (other, _) = await api.CreateUser();
-        var (moderator, _) = await api.CreateUser(Role.Moderator);
-        MultipartFormDataContent Form() => new MultipartFormDataContent().With("title", "Moderated");
+        var url = $"/builds/{user.UserName}/my-build";
 
-        await other.PatchAsync($"/builds/{user.UserName}/my-build", Form()).ShouldReturn(HttpStatusCode.Forbidden);
-        await moderator.PatchAsync($"/builds/{user.UserName}/my-build", Form()).ShouldReturn(HttpStatusCode.OK);
+        await other.PatchAsync(url, new MultipartFormDataContent().With("title", "Hijacked"))
+            .ShouldReturn(HttpStatusCode.Forbidden);
+
+        var build = await owner.GetAsync(url).ShouldReturn(HttpStatusCode.OK);
+        build.GetProperty("title").GetString().Should().Be("My build");
+    }
+
+    [Fact]
+    public async Task EditDetails_ShouldBeAllowedForModerators()
+    {
+        var (owner, user) = await api.CreateUser();
+        await owner.CreateBuild();
+        var (moderator, _) = await api.CreateUser(Role.Moderator);
+
+        var build = await moderator.PatchAsync($"/builds/{user.UserName}/my-build",
+            new MultipartFormDataContent().With("title", "Moderated")).ShouldReturn(HttpStatusCode.OK);
+
+        build.GetProperty("title").GetString().Should().Be("Moderated");
     }
 
     [Fact]
@@ -250,15 +265,20 @@ public class BuildEndpointsTests
         versions.GetProperty("versions")[1].GetProperty("hash").GetString().Should().Be(hash);
     }
 
-    [Fact(Skip = "Bug: a new version has to name the id of the previous one, but no response contains it")]
+    [Fact]
     public async Task AddVersion_ShouldBePossible_WithWhatTheApiReturns()
     {
         var (client, user) = await api.CreateUser();
         var build = await client.CreateBuild();
-        var previous = build.GetProperty("latest_version").GetProperty("id").GetGuid();
+        var hash = await client.CreatePayload();
 
-        await client.PostAsync($"/builds/{user.UserName}/my-build/versions",
-            VersionForm(await client.CreatePayload(), previous)).ShouldReturn(HttpStatusCode.Created);
+        await KnownBug.ShouldStillFail("a new version has to name the id of the previous one, but no response contains it",
+            async () =>
+            {
+                var previous = build.GetProperty("latest_version").GetProperty("id").GetGuid();
+                await client.PostAsync($"/builds/{user.UserName}/my-build/versions", VersionForm(hash, previous))
+                    .ShouldReturn(HttpStatusCode.Created);
+            });
     }
 
     [Fact]
@@ -279,37 +299,62 @@ public class BuildEndpointsTests
         var (owner, user) = await api.CreateUser();
         await owner.CreateBuild();
         var (other, _) = await api.CreateUser();
+        var url = $"/builds/{user.UserName}/my-build/versions";
 
-        await other.PostAsync($"/builds/{user.UserName}/my-build/versions",
-            VersionForm(await other.CreatePayload(), await LatestVersionId(user))).ShouldReturn(HttpStatusCode.Forbidden);
+        await other.PostAsync(url, VersionForm(await other.CreatePayload(), await LatestVersionId(user)))
+            .ShouldReturn(HttpStatusCode.Forbidden);
+
+        var versions = await owner.GetAsync(url).ShouldReturn(HttpStatusCode.OK);
+        versions.GetProperty("count").GetInt32().Should().Be(1);
     }
 
     [Fact]
-    public async Task Followers_ShouldBeAddedAndRemoved()
+    public async Task AddFavorite_ShouldAddTheUserOnce()
     {
         var (owner, user) = await api.CreateUser();
         await owner.CreateBuild();
         var (fan, fanUser) = await api.CreateUser();
-        var url = $"/builds/{user.UserName}/my-build";
+        var url = $"/builds/{user.UserName}/my-build/followers";
 
-        (await fan.GetAsync(url).ShouldReturn(HttpStatusCode.OK)).LinkNames()
-            .Should().Contain("add_favorite").And.NotContain("remove_favorite");
+        await fan.PutAsync(url, null).ShouldReturn(HttpStatusCode.NoContent);
+        await fan.PutAsync(url, null).ShouldReturn(HttpStatusCode.NoContent);
 
-        await fan.PutAsync($"{url}/followers", null).ShouldReturn(HttpStatusCode.NoContent);
-        await fan.PutAsync($"{url}/followers", null).ShouldReturn(HttpStatusCode.NoContent);
-
-        var followers = await fan.GetAsync($"{url}/followers").ShouldReturn(HttpStatusCode.OK);
+        var followers = await fan.GetAsync(url).ShouldReturn(HttpStatusCode.OK);
         followers.GetProperty("count").GetInt32().Should().Be(1);
         followers.GetProperty("users")[0].GetProperty("username").GetString().Should().Be(fanUser.UserName);
+    }
 
-        var build = await fan.GetAsync(url).ShouldReturn(HttpStatusCode.OK);
-        build.LinkNames().Should().Contain("remove_favorite").And.NotContain("add_favorite");
+    [Fact]
+    public async Task RemoveFavorite_ShouldOnlyRemoveTheUser()
+    {
+        var (owner, user) = await api.CreateUser();
+        await owner.CreateBuild();
+        var (fan, _) = await api.CreateUser();
+        var url = $"/builds/{user.UserName}/my-build/followers";
+        await owner.PutAsync(url, null).ShouldReturn(HttpStatusCode.NoContent);
+        await fan.PutAsync(url, null).ShouldReturn(HttpStatusCode.NoContent);
 
-        await fan.DeleteAsync($"{url}/followers").ShouldReturn(HttpStatusCode.NoContent);
-        await fan.DeleteAsync($"{url}/followers").ShouldReturn(HttpStatusCode.NoContent);
+        await fan.DeleteAsync(url).ShouldReturn(HttpStatusCode.NoContent);
+        await fan.DeleteAsync(url).ShouldReturn(HttpStatusCode.NoContent);
 
-        followers = await fan.GetAsync($"{url}/followers").ShouldReturn(HttpStatusCode.OK);
-        followers.GetProperty("count").GetInt32().Should().Be(0);
+        var followers = await fan.GetAsync(url).ShouldReturn(HttpStatusCode.OK);
+        followers.GetProperty("count").GetInt32().Should().Be(1);
+        followers.GetProperty("users")[0].GetProperty("username").GetString().Should().Be(user.UserName);
+    }
+
+    [Fact]
+    public async Task Links_ShouldOfferToAddOrRemoveTheFavorite()
+    {
+        var (client, user) = await api.CreateUser();
+        await client.CreateBuild();
+        var url = $"/builds/{user.UserName}/my-build";
+
+        var before = await client.GetAsync(url).ShouldReturn(HttpStatusCode.OK);
+        await client.PutAsync($"{url}/followers", null).ShouldReturn(HttpStatusCode.NoContent);
+        var after = await client.GetAsync(url).ShouldReturn(HttpStatusCode.OK);
+
+        before.LinkNames().Should().Contain("add_favorite").And.NotContain("remove_favorite");
+        after.LinkNames().Should().Contain("remove_favorite").And.NotContain("add_favorite");
     }
 
     [Fact]
@@ -325,7 +370,7 @@ public class BuildEndpointsTests
         await owner.GetAsync(url).ShouldReturn(HttpStatusCode.OK);
     }
 
-    [Fact(Skip = "Bug: returns 500, because the build and its latest version reference each other")]
+    [Fact]
     public async Task DeleteBuild_ShouldDeleteTheBuild()
     {
         var (owner, user) = await api.CreateUser();
@@ -333,8 +378,12 @@ public class BuildEndpointsTests
         var (admin, _) = await api.CreateUser(Role.Administrator);
         var url = $"/builds/{user.UserName}/my-build";
 
-        await admin.DeleteAsync(url).ShouldReturn(HttpStatusCode.NoContent);
-        await admin.GetAsync(url).ShouldReturn(HttpStatusCode.NotFound);
+        await KnownBug.ShouldStillFail("returns 500, because the build and its latest version reference each other",
+            async () =>
+            {
+                await admin.DeleteAsync(url).ShouldReturn(HttpStatusCode.NoContent);
+                await admin.GetAsync(url).ShouldReturn(HttpStatusCode.NotFound);
+            });
     }
 
     [Fact]
@@ -388,20 +437,42 @@ public class BuildEndpointsTests
         (await Sorted("updated", "desc")).Should().Equal("second", "third", "first");
     }
 
-    [Fact(Skip = "Bug: nothing updates FollowerCount, so it is always 0")]
-    public async Task FollowerCount_ShouldBeReturnedAndSorted()
+    [Fact]
+    public async Task FollowerCount_ShouldBeReturned()
+    {
+        var (client, user) = await api.CreateUser();
+        await client.CreateBuild();
+        var url = $"/builds/{user.UserName}/my-build";
+        await client.PutAsync($"{url}/followers", null).ShouldReturn(HttpStatusCode.NoContent);
+
+        var build = await client.GetAsync(url).ShouldReturn(HttpStatusCode.OK);
+
+        var count = build.GetProperty("_links").GetProperty("followers").GetProperty("count").GetInt32();
+        await KnownBug.ShouldStillFail("nothing updates FollowerCount, so it is always 0", () =>
+        {
+            count.Should().Be(1);
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public async Task ListBuilds_ShouldSortByFollowers()
     {
         var (client, user) = await api.CreateUser();
         await client.CreateBuild("popular");
         await client.CreateBuild("unknown");
-        await client.PutAsync($"/builds/{user.UserName}/popular/followers", null);
-
-        var build = await client.GetAsync($"/builds/{user.UserName}/popular").ShouldReturn(HttpStatusCode.OK);
-        build.GetProperty("_links").GetProperty("followers").GetProperty("count").GetInt32().Should().Be(1);
-
+        await client.PutAsync($"/builds/{user.UserName}/popular/followers", null).ShouldReturn(HttpStatusCode.NoContent);
         var url = $"/users/{user.UserName}/builds?sort_field=favorites";
-        (await Slugs(client, $"{url}&sort_direction=desc")).Should().Equal("popular", "unknown");
-        (await Slugs(client, $"{url}&sort_direction=asc")).Should().Equal("unknown", "popular");
+
+        var descending = await Slugs(client, $"{url}&sort_direction=desc");
+        var ascending = await Slugs(client, $"{url}&sort_direction=asc");
+
+        await KnownBug.ShouldStillFail("nothing updates FollowerCount, so it is always 0", () =>
+        {
+            descending.Should().Equal("popular", "unknown");
+            ascending.Should().Equal("unknown", "popular");
+            return Task.CompletedTask;
+        });
     }
 
     [Fact]

@@ -176,6 +176,7 @@ public class LoginTests
         browser.Path.Should().Be("/login");
     }
 
+    // Skipped instead of wrapped in KnownBug: running them would break the other tests of the process.
     [Fact(Skip = "Bug: CustomUserNamePolicy adds its errors to the shared IdentityResult.Success, so after "
         + "one rejected name nobody can register or change their profile until the server restarts")]
     public async Task UserManager_ShouldStillAcceptValidNames_AfterRejectingOne()

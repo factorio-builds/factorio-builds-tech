@@ -42,6 +42,12 @@ public class OtherEndpointsTests
         await ShouldValidate(client, "convert-and-validate-title", "Taken slug!", valid: true, available: false);
     }
 
+    [Theory]
+    [InlineData("validate-slug")]
+    [InlineData("convert-and-validate-title")]
+    public async Task ValidateSlug_ShouldRequireALogin(string endpoint) =>
+        await api.CreateClient().PostAsJsonAsync($"/rpc/{endpoint}", "a-slug").ShouldReturn(HttpStatusCode.Unauthorized);
+
     [Fact]
     public async Task TestEndpoints_ShouldRequireTheirRole()
     {

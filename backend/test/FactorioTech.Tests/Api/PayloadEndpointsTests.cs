@@ -206,10 +206,13 @@ public class PayloadEndpointsTests
         var hash = await client.CreatePayload();
         await client.GetAsync($"/images/renderings/{hash}").ShouldReturn(HttpStatusCode.OK);
 
-        await client.DeleteAsync($"/payloads/{hash}/rendering").ShouldReturn(HttpStatusCode.Forbidden);
-        await admin.DeleteAsync($"/payloads/{hash}/rendering").ShouldReturn(HttpStatusCode.NoContent);
-
         var blob = api.Blobs.GetBlobContainerClient("data").GetBlobClient($"renderings/{hash}");
+
+        await api.CreateClient().DeleteAsync($"/payloads/{hash}/rendering").ShouldReturn(HttpStatusCode.Unauthorized);
+        await client.DeleteAsync($"/payloads/{hash}/rendering").ShouldReturn(HttpStatusCode.Forbidden);
+        (await blob.ExistsAsync()).Value.Should().BeTrue();
+
+        await admin.DeleteAsync($"/payloads/{hash}/rendering").ShouldReturn(HttpStatusCode.NoContent);
         (await blob.ExistsAsync()).Value.Should().BeFalse();
     }
 }
