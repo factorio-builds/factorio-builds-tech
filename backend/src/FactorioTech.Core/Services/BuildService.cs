@@ -240,6 +240,9 @@ public partial class BuildService
                         && b.NormalizedSlug == request.Slug.ToUpperInvariant())
             .FirstOrDefaultAsync();
 
+        // must be captured before TryUpdate replaces it with the new cover
+        var previousCover = existing?.CoverMeta;
+
         var result = request.ExpectedVersionId.HasValue
             ? TryUpdate(request, cover.Meta, principal, existing)
             : await TryCreate(request, cover.Meta, principal, existing);
@@ -268,7 +271,7 @@ public partial class BuildService
         await dbContext.SaveChangesAsync();
         await tx.CommitAsync();
 
-        await cover.Assign(success.Build.BuildId, existing?.CoverMeta);
+        await cover.Assign(success.Build.BuildId, previousCover);
 
         return result;
     }
@@ -297,7 +300,8 @@ public partial class BuildService
 
         await dbContext.SaveChangesAsync();
 
-        cover?.Assign(build.BuildId, existingCover);
+        if (cover != null)
+            await cover.Assign(build.BuildId, existingCover);
 
         return new EditResult.Success(build);
     }
