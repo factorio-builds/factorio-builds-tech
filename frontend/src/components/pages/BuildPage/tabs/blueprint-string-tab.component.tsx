@@ -1,4 +1,3 @@
-import React from "react"
 import * as S from "../build-page.styles"
 import { TTabComponent } from "../tabs.component"
 import Tab from "./tab.component"

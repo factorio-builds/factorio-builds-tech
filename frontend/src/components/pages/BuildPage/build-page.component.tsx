@@ -1,4 +1,4 @@
-import React, { useMemo } from "react"
+import { useMemo } from "react"
 import { useToggle } from "react-use"
 import Link from "../../../lib/Link"
 import { NextRouter } from "../../../lib/router"

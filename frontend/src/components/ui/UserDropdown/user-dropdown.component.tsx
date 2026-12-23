@@ -1,4 +1,4 @@
-import React, { useMemo } from "react"
+import { useMemo } from "react"
 import { useRouter } from "../../../lib/router"
 import { Media } from "../../../design/styles/media"
 import { useAppDispatch } from "../../../redux/store"

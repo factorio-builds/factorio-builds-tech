@@ -1,4 +1,3 @@
-import React from "react"
 import BuildImage from "../../../ui/BuildImage"
 import * as S from "../build-page.styles"
 import { TTabComponent } from "../tabs.component"

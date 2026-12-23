@@ -1,4 +1,3 @@
-import React from "react"
 import tags from "../../../tags.json"
 import Stacker from "../Stacker"
 import FilterGroup from "./filter-group.component"

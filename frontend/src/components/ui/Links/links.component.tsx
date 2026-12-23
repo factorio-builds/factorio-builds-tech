@@ -1,4 +1,3 @@
-import React from "react"
 import GitHub from "../../../icons/github"
 import { Line } from "../../../icons/line"
 import * as S from "./links.styles"

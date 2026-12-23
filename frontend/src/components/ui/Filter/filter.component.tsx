@@ -1,4 +1,3 @@
-import React from "react"
 import upperFirst from "lodash/upperFirst"
 import { ITag } from "../../../redux/reducers/filters"
 import { useAppDispatch } from "../../../redux/store"

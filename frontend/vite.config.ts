@@ -12,7 +12,16 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     globals: true,
+    setupFiles: ["src/test/setupTests.ts"],
+    // typing into the build form is slow in jsdom, more so on a CI runner
+    testTimeout: 30_000,
     include: ["src/**/*.{test,spec}.{ts,tsx}"],
+    coverage: {
+      // without this, files that no test imports are left out of the total
+      include: ["src/**/*.{ts,tsx}"],
+      exclude: ["src/routeTree.gen.ts", "src/types/**", "src/**/__tests__/**", "src/test/**"],
+      reporter: ["text-summary", "json-summary"],
+    },
   },
   ssr: {
     // Force vite to bundle these CJS-flavored packages so their named exports
@@ -27,10 +36,12 @@ export default defineConfig({
   },
   plugins: [
     tsconfigPaths({ projects: ["./tsconfig.json"] }),
-    tanstackStart({
-      target: "node-server",
-      customViteReactPlugin: true,
-    }),
+    // Loads a second copy of React in vitest, which breaks every hook.
+    !process.env.VITEST &&
+      tanstackStart({
+        target: "node-server",
+        customViteReactPlugin: true,
+      }),
     viteReact(),
     // Bundle stats consumed by .github/workflows/relative-ci.yml.
     // rollup-plugin-webpack-stats transforms Vite's rollup output into the

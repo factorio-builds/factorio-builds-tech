@@ -1,4 +1,3 @@
-import React from "react"
 import { usePress } from "@react-aria/interactions"
 import cx from "classnames"
 import Link from "../../../lib/Link"
