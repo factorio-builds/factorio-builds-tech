@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import {
   Outlet,
   RouterProvider,
+  createBrowserHistory,
   createMemoryHistory,
   createRootRoute,
   createRoute,
@@ -20,6 +21,8 @@ interface IOptions {
   url?: string
   // the route pattern `ui` is mounted on, for components that read params
   path?: string
+  // use the real `window.history`, for code that goes around the router
+  browserHistory?: boolean
 }
 
 interface IResult extends RenderResult {
@@ -30,7 +33,7 @@ interface IResult extends RenderResult {
 
 export async function renderWithProviders(
   ui: ReactElement,
-  { preloadedState, url = "/", path }: IOptions = {}
+  { preloadedState, url = "/", path, browserHistory }: IOptions = {}
 ): Promise<IResult> {
   const store = makeStore(preloadedState)
   const queryClient = new QueryClient({
@@ -47,6 +50,7 @@ export async function renderWithProviders(
     ),
     notFoundComponent: () => null,
   })
+  if (browserHistory) window.history.replaceState(null, "", url)
   const router = createRouter({
     routeTree: path
       ? rootRoute.addChildren([
@@ -57,7 +61,9 @@ export async function renderWithProviders(
           }),
         ])
       : rootRoute,
-    history: createMemoryHistory({ initialEntries: [url] }),
+    history: browserHistory
+      ? createBrowserHistory()
+      : createMemoryHistory({ initialEntries: [url] }),
   })
 
   await router.load()

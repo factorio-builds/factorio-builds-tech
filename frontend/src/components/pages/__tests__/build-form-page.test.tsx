@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react"
+import { act, screen, waitFor } from "@testing-library/react"
 import { http, HttpResponse } from "msw"
 import {
   blueprint,
@@ -9,8 +9,9 @@ import {
   fullBuild,
   loggedIn,
 } from "../../../test/fixtures"
+import { knownBug } from "../../../test/knownBug"
 import { renderWithProviders } from "../../../test/renderWithProviders"
-import { api, server } from "../../../test/server"
+import { api, server, servePayload } from "../../../test/server"
 import { stubImage } from "../../../test/stubImage"
 import { IFullPayload } from "../../../types/models"
 import BuildFormPage from "../BuildFormPage"
@@ -30,7 +31,6 @@ beforeEach(() => {
   stubImage()
   URL.createObjectURL = () => "blob:preview"
 })
-afterEach(() => vi.unstubAllGlobals())
 
 const single = encode({
   blueprint: blueprint(["solar-panel", "accumulator"], {
@@ -63,19 +63,36 @@ async function paste(encoded: string) {
   return page
 }
 
-const button = (name: string) => screen.getByRole("button", { name })
+const button = (name: string | RegExp) => screen.getByRole("button", { name })
 
-// jsdom's FormData does not survive the trip through fetch, so read it before.
-function captureForm(method: string, url: string) {
+async function openForm(encoded = single, payload?: IFullPayload) {
+  acceptPayload(payload)
+  const page = await paste(encoded)
+  await page.user.click(button("Continue"))
+  await screen.findByLabelText(/^Title/)
+  return page
+}
+
+// Until the bug in "can be saved without a change" is fixed, saving needs one.
+async function openSavableForm() {
+  const page = await openForm()
+  await page.user.type(screen.getByLabelText(/^Title/), "!")
+  await waitFor(() => expect(button("Save build")).toBeEnabled())
+  return page
+}
+
+function captureForm(method: "post" | "patch", url: string) {
   const forms: Array<Record<string, FormDataEntryValue>> = []
-  const original = globalThis.fetch
-  vi.stubGlobal("fetch", (input: string, init: RequestInit) => {
-    if (init.method !== method || input !== url) return original(input, init)
-    forms.push(Object.fromEntries(init.body as FormData))
-    return Promise.resolve(
-      HttpResponse.json({ slug: "solar-field", owner: { username: "alice" } })
-    )
-  })
+  server.use(
+    http[method](url, async ({ request }) => {
+      expect(request.headers.get("authorization")).toBe("Bearer token-of-alice")
+      forms.push(Object.fromEntries(await request.formData()))
+      return HttpResponse.json({
+        slug: "solar-field",
+        owner: { username: "alice" },
+      })
+    })
+  )
   return forms
 }
 
@@ -126,12 +143,9 @@ describe("pasting a blueprint string", () => {
 
 describe("creating a build", () => {
   it("fills the form from the blueprint", async () => {
-    acceptPayload()
-    const { user } = await paste(single)
+    await openForm()
 
-    await user.click(button("Continue"))
-
-    expect(await screen.findByLabelText(/^Title/)).toHaveValue("Solar field")
+    expect(screen.getByLabelText(/^Title/)).toHaveValue("Solar field")
     expect(screen.getByLabelText(/^Slug/)).toHaveValue("solar-field")
     expect(await screen.findByLabelText("Description")).toHaveValue(
       "Day and night"
@@ -140,14 +154,12 @@ describe("creating a build", () => {
   })
 
   it("saves the build and opens it", async () => {
-    acceptPayload()
-    const forms = captureForm("POST", api("/builds"))
-    const { user, currentUrl } = await paste(single)
-    await user.click(button("Continue"))
+    const forms = captureForm("post", api("/builds"))
+    const { user, currentUrl } = await openForm()
 
-    const title = await screen.findByLabelText(/^Title/)
-    await user.clear(title)
-    await user.type(title, "Better solar field")
+    await user.clear(screen.getByLabelText(/^Title/))
+    await user.click(screen.getByLabelText(/^Title/))
+    await user.paste("Better solar field")
     await user.click(button("Power 1"))
     await user.click(screen.getByRole("checkbox", { name: "nuclear" }))
     await waitFor(() => expect(button("Save build")).toBeEnabled())
@@ -166,54 +178,58 @@ describe("creating a build", () => {
     })
   })
 
+  it("can be saved without a change", async () => {
+    await openForm()
+
+    await knownBug("the form keeps the errors from before it was filled", () =>
+      waitFor(() => expect(button("Save build")).toBeEnabled(), {
+        timeout: 250,
+      })
+    )
+  })
+
   it("cannot be saved without a title", async () => {
-    acceptPayload()
-    const { user } = await paste(
+    await openForm(
       encode({ blueprint: blueprint(["solar-panel"], { label: "" }) })
     )
 
-    await user.click(button("Continue"))
-
-    expect(await screen.findByLabelText(/^Title/)).toHaveValue("")
+    expect(screen.getByLabelText(/^Title/)).toHaveValue("")
     expect(button("Save build")).toBeDisabled()
   })
 
-  // Bug: every change validates twice, and the second time with the old value.
-  // The errors are always one change behind.
-  it.fails("cannot be saved after clearing the title", async () => {
-    acceptPayload()
-    const { user } = await paste(single)
-    await user.click(button("Continue"))
-    await user.type(await screen.findByLabelText(/^Title/), "!")
-    await waitFor(() => expect(button("Save build")).toBeEnabled())
+  it("cannot be saved after clearing the title", async () => {
+    const { user } = await openSavableForm()
 
     await user.clear(screen.getByLabelText(/^Title/))
 
-    await waitFor(() => expect(button("Save build")).toBeDisabled())
+    await knownBug(
+      "every change validates twice, the second time with the old value",
+      () =>
+        waitFor(() => expect(button("Save build")).toBeDisabled(), {
+          timeout: 250,
+        })
+    )
   })
 
   it("waits for the render", async () => {
-    stubImage({ outcome: "pending" })
-    acceptPayload()
-    const { user } = await paste(single)
-
-    await user.click(button("Continue"))
+    const { instances } = stubImage({ outcome: "pending" })
+    const { user } = await openForm()
+    await user.type(screen.getByLabelText(/^Title/), "!")
 
     expect(
-      await screen.findByText(/Blueprint image is still rendering/)
+      screen.getByText(/Blueprint image is still rendering/)
     ).toBeInTheDocument()
     expect(button("Save build")).toBeDisabled()
+
+    act(() => instances.forEach((image) => image.settle("load")))
+    await waitFor(() => expect(button("Save build")).toBeEnabled())
   })
 
   it("shows an error when saving fails, and stays on the page", async () => {
-    acceptPayload()
     server.use(
       http.post(api("/builds"), () => HttpResponse.json({}, { status: 400 }))
     )
-    const { user, currentUrl } = await paste(single)
-    await user.click(button("Continue"))
-    await user.type(await screen.findByLabelText(/^Title/), "!")
-    await waitFor(() => expect(button("Save build")).toBeEnabled())
+    const { user, currentUrl } = await openSavableForm()
 
     await user.click(button("Save build"))
 
@@ -223,34 +239,28 @@ describe("creating a build", () => {
     expect(currentUrl()).toBe("/build/create")
   })
 
-  // Bug: the button has no type, so it submits the form and publishes the build.
-  it.fails("goes to the cover page without saving", async () => {
-    acceptPayload()
-    const forms = captureForm("POST", api("/builds"))
-    const { user } = await paste(single)
-    await user.click(button("Continue"))
-    await user.type(await screen.findByLabelText(/^Title/), "!")
-    await waitFor(() => expect(button("Save build")).toBeEnabled())
+  it("goes to the cover page without saving", async () => {
+    const forms = captureForm("post", api("/builds"))
+    const { user } = await openSavableForm()
 
     await user.click(button("pick cover image"))
 
-    expect(
-      await screen.findByLabelText("Use the rendered image")
-    ).toBeChecked()
+    expect(await screen.findByLabelText("Use the rendered image")).toBeChecked()
     await new Promise((resolve) => setTimeout(resolve, 50))
-    expect(forms).toHaveLength(0)
+    await knownBug("the button has no type, so it submits the form", () =>
+      expect(forms).toHaveLength(0)
+    )
   })
 
   it("uses a render of one of the blueprints as the cover of a book", async () => {
-    acceptPayload(bookPayload([blueprintPayload({ hash: "first" })]))
-    const forms = captureForm("POST", api("/builds"))
-    const { user } = await paste(
+    const forms = captureForm("post", api("/builds"))
+    const { user } = await openForm(
       encode({
         blueprint_book: book([blueprint(["solar-panel", "accumulator"])]),
-      })
+      }),
+      bookPayload([blueprintPayload({ hash: "first" })])
     )
-    await user.click(button("Continue"))
-    await user.click(await screen.findByRole("button", { name: /^2 ?Cover/ }))
+    await user.click(button(/^2 ?Cover/))
     expect(button("Save build")).toBeDisabled()
 
     await user.click(screen.getByLabelText("Pick a rendered image"))
@@ -264,24 +274,23 @@ describe("creating a build", () => {
   })
 
   it("uploads a custom cover", async () => {
-    acceptPayload()
-    const forms = captureForm("POST", api("/builds"))
-    const { user, container } = await paste(single)
-    await user.click(button("Continue"))
-    await user.click(await screen.findByRole("button", { name: /^2 ?Cover/ }))
+    const forms = captureForm("post", api("/builds"))
+    const { user, container } = await openForm()
+    await user.click(button(/^2 ?Cover/))
     await user.click(screen.getByLabelText("Upload a custom image"))
 
-    const file = new File(["pixels"], "cover.png", { type: "image/png" })
     await user.upload(
       container.querySelector<HTMLInputElement>("input[type=file]")!,
-      file
+      new File(["pixels"], "cover.png", { type: "image/png" })
     )
     expect(await screen.findByText("This looks perfect")).toBeInTheDocument()
     await waitFor(() => expect(button("Save build")).toBeEnabled())
     await user.click(button("Save build"))
 
     await waitFor(() => expect(forms).toHaveLength(1))
-    expect((forms[0]["cover.file"] as File).name).toBe("cover.png")
+    const file = forms[0]["cover.file"] as File
+    expect(file.name).toBe("cover.png")
+    expect(await file.text()).toBe("pixels")
     expect(forms[0]).not.toHaveProperty("cover[hash]")
   })
 })
@@ -290,19 +299,16 @@ describe("editing a build", () => {
   it("saves the changed fields, but not the slug", async () => {
     const payload = blueprintPayload()
     const build = fullBuild(payload)
-    server.use(
-      http.get(api(`/payloads/${payload.hash}`), () =>
-        HttpResponse.json(payload)
-      )
-    )
-    const forms = captureForm("PATCH", build._links.self.href)
+    servePayload(payload)
+    const forms = captureForm("patch", build._links.self.href)
     const { user, currentUrl } = await renderWithProviders(
       <BuildFormPage type="EDIT" build={build} />,
       { preloadedState: loggedIn, url: "/alice/solar-field/edit" }
     )
 
     expect(await screen.findByLabelText(/^Slug/)).toHaveAttribute("readonly")
-    await user.type(screen.getByLabelText(/^Title/), " v2")
+    await user.click(screen.getByLabelText(/^Title/))
+    await user.paste(" v2")
     await waitFor(() => expect(button("Save build")).toBeEnabled())
     await user.click(button("Save build"))
 

@@ -13,6 +13,8 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: ["src/test/setupTests.ts"],
+    restoreMocks: true,
+    unstubGlobals: true,
     // typing into the build form is slow in jsdom, more so on a CI runner
     testTimeout: 30_000,
     include: ["src/**/*.{test,spec}.{ts,tsx}"],

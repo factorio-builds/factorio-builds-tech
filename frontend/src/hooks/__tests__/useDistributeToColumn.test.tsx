@@ -77,11 +77,7 @@ describe("useDistributeToColumn", () => {
     ])
   })
 
-  // TODO: useDistributeToColumn grew a 5th `extraHeightPerCard` arg that this
-  // call site never supplies, which makes every height NaN and collapses the
-  // algorithm into round-robin. Either pass the missing arg or regenerate
-  // OUTPUT for the round-robin behavior. Pre-existing — jest was never in CI.
-  it.skip("returns the expected output", () => {
+  it("returns the expected output", () => {
     expect(useDistributeToColumn(ITEMS as any, 3, COL_WIDTH, GUTTER, 0)).toEqual(
       OUTPUT
     )

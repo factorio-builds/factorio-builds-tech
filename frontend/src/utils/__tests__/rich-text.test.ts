@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { RichTextParser } from "../rich-text"
 
 describe("rich text util", () => {

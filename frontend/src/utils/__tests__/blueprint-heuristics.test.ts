@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { blueprint, book } from "../../test/fixtures"
 import { IDecodedBlueprintData } from "../../types"
 import { decodeBlueprint } from "../blueprint"

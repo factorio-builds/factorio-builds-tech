@@ -1,9 +1,11 @@
 import { screen, waitFor, within } from "@testing-library/react"
 import { http, HttpResponse } from "msw"
 import { thinBuild } from "../../../test/fixtures"
+import { knownBug } from "../../../test/knownBug"
 import { renderWithProviders } from "../../../test/renderWithProviders"
 import { api, server } from "../../../test/server"
 import { stubImage } from "../../../test/stubImage"
+import { stubWidth } from "../../../test/stubWidth"
 import { ESortDirection, ESortType } from "../../../types"
 import BuildListPage from "../../pages/BuildListPage"
 import BuildCardList from "../BuildCardList"
@@ -13,25 +15,6 @@ import FilterList from "../FilterList"
 import Search from "../Search"
 
 beforeEach(() => void stubImage())
-afterEach(() => vi.unstubAllGlobals())
-
-function stubWidth(width: number) {
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      constructor(private callback: ResizeObserverCallback) {}
-      observe() {
-        this.callback(
-          [{ contentRect: { width, height: 500 } } as ResizeObserverEntry],
-          this as never
-        )
-      }
-      unobserve() {}
-      disconnect() {}
-    }
-  )
-}
-
 describe("Search", () => {
   it("applies the text once typing stops", async () => {
     const { user, store } = await renderWithProviders(<Search />)
@@ -59,6 +42,9 @@ describe("FilterList", () => {
     expect(
       store.getState().filters.tags.filter((tag) => tag.isSelected)
     ).toEqual([{ group: "power", name: "solar", isSelected: true }])
+
+    await user.click(screen.getByRole("checkbox", { name: "Solar" }))
+    expect(power).toHaveTextContent(/^Power$/)
 
     await user.click(power)
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument()
@@ -107,9 +93,7 @@ describe("BuildCardList", () => {
     )
   })
 
-  // Bug: the closed sort dropdown still counts as an open overlay, so it swallows
-  // clicks everywhere else on the page.
-  it.fails("opens a build", async () => {
+  it("opens a build", async () => {
     stubWidth(320)
     const { user, currentUrl } = await renderWithProviders(
       <BuildCardList items={items} count={3} totalCount={3} sort={sort} />,
@@ -118,7 +102,11 @@ describe("BuildCardList", () => {
 
     await user.click(screen.getByText("Build b"))
 
-    await waitFor(() => expect(currentUrl()).toBe("/alice/b"))
+    await knownBug(
+      "the closed sort dropdown counts as an open overlay, and swallows clicks",
+      () =>
+        waitFor(() => expect(currentUrl()).toBe("/alice/b"), { timeout: 250 })
+    )
   })
 })
 

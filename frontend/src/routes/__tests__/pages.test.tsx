@@ -3,7 +3,7 @@ import { RouterProvider } from "@tanstack/react-router"
 import { http, HttpResponse } from "msw"
 import { getRouter } from "../../router"
 import { blueprintPayload, fullBuild, thinBuild } from "../../test/fixtures"
-import { api, server } from "../../test/server"
+import { api, server, servePayload } from "../../test/server"
 import { stubImage } from "../../test/stubImage"
 
 vi.mock("../../components/form/MarkdownEditor", () => ({
@@ -22,14 +22,21 @@ async function open(path: string) {
 const payload = blueprintPayload()
 const build = fullBuild(payload)
 
+function serveBuild() {
+  server.use(
+    http.get(api("/builds/alice/solar-field"), () => HttpResponse.json(build))
+  )
+  servePayload(payload)
+}
+
 beforeEach(() => {
   stubImage()
+
   // The root route renders <html>, and React warns that it is inside a <div>.
-  vi.spyOn(console, "error").mockImplementation(() => {})
-})
-afterEach(() => {
-  vi.unstubAllGlobals()
-  vi.restoreAllMocks()
+  const log = console.error
+  vi.spyOn(console, "error").mockImplementation((...args) => {
+    if (!String(args[0]).includes("validateDOMNesting")) log(...args)
+  })
 })
 
 describe("pages", () => {
@@ -52,12 +59,7 @@ describe("pages", () => {
   })
 
   it("/$user/$slug shows a build", async () => {
-    server.use(
-      http.get(api("/builds/alice/solar-field"), () => HttpResponse.json(build)),
-      http.get(api(`/payloads/${payload.hash}`), () =>
-        HttpResponse.json(payload)
-      )
-    )
+    serveBuild()
 
     await open("/alice/solar-field")
 
@@ -67,12 +69,7 @@ describe("pages", () => {
   })
 
   it("/$user/$slug/edit shows the form", async () => {
-    server.use(
-      http.get(api("/builds/alice/solar-field"), () => HttpResponse.json(build)),
-      http.get(api(`/payloads/${payload.hash}`), () =>
-        HttpResponse.json(payload)
-      )
-    )
+    serveBuild()
 
     await open("/alice/solar-field/edit")
 
@@ -110,6 +107,7 @@ describe("pages", () => {
   })
 
   it("/$user/builds shows no builds when the request fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {})
     server.use(
       http.get(api("/users/alice/builds"), () =>
         HttpResponse.json({}, { status: 500 })

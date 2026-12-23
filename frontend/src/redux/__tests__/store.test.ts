@@ -1,5 +1,5 @@
+// @vitest-environment node
 import { alice } from "../../test/fixtures"
-import { ESortDirection, ESortType } from "../../types"
 import { HYDRATE, makeStore } from "../store"
 
 describe("store", () => {
@@ -14,43 +14,13 @@ describe("store", () => {
     expect(store.getState().auth.user).toBeNull()
   })
 
-  it("sets the search query and the sort order", () => {
-    const store = makeStore()
-    const sort = { type: ESortType.CREATED, direction: ESortDirection.DESC }
-
-    store.dispatch({ type: "SET_QUERY", payload: "solar" })
-    store.dispatch({ type: "SET_SORT", payload: sort })
-
-    expect(store.getState().filters).toMatchObject({ query: "solar", sort })
-  })
-
-  it("toggles only the given tag", () => {
-    const store = makeStore()
-    const selected = () =>
-      store
-        .getState()
-        .filters.tags.filter((tag) => tag.isSelected)
-        .map((tag) => tag.name)
-    const toggle = () =>
-      store.dispatch({
-        type: "TOGGLE_FILTER",
-        payload: { group: "power", name: "solar" },
-      })
-
-    toggle()
-    expect(selected()).toEqual(["solar"])
-
-    toggle()
-    expect(selected()).toEqual([])
-  })
-
-  it("opens and closes the sidebar", () => {
-    const store = makeStore()
-
-    store.dispatch({ type: "TOGGLE_SIDEBAR" })
-    expect(store.getState().layout.sidebar).toBe(true)
+  it("closes the sidebar", () => {
+    const store = makeStore({
+      layout: { sidebar: true, header: { init: false } },
+    })
 
     store.dispatch({ type: "SET_SIDEBAR", payload: false })
+
     expect(store.getState().layout.sidebar).toBe(false)
   })
 

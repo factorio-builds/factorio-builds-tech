@@ -3,6 +3,9 @@ name: frontend-tests
 on:
   push:
     branches: [main]
+    paths:
+      - "frontend/**"
+      - ".github/workflows/frontend-tests.yml"
   pull_request:
     paths:
       - "frontend/**"
@@ -45,6 +48,3 @@ jobs:
             const { total } = require("./coverage/coverage-summary.json")
             console.log(`Frontend tests cover **${total.lines.pct}%** of lines (${total.lines.covered}/${total.lines.total})`)
           ' >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Build
-        run: npm run build

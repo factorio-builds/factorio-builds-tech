@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react"
+import { screen, waitFor } from "@testing-library/react"
 import { renderWithProviders } from "../../test/renderWithProviders"
 import Link from "../Link"
 
@@ -57,30 +57,29 @@ describe("Link", () => {
   })
 
   describe("with passHref", () => {
-    afterEach(() => window.history.replaceState(null, "", "/"))
+    const options = { browserHistory: true }
 
-    it("changes the URL and calls the child's own click handler", async () => {
+    it("navigates, and calls the child's own click handler", async () => {
       const onClick = vi.fn()
-      const onPopState = vi.fn()
-      window.addEventListener("popstate", onPopState, { once: true })
-      const { user } = await renderWithProviders(
-        <Link href="/a/b" passHref>
+      const { user, currentUrl } = await renderWithProviders(
+        <Link href="/a/b?tab=c" passHref>
           <a onClick={onClick}>tab</a>
-        </Link>
+        </Link>,
+        options
       )
 
       await user.click(screen.getByRole("link"))
 
       expect(onClick).toHaveBeenCalledOnce()
-      expect(onPopState).toHaveBeenCalledOnce()
-      expect(window.location.pathname).toBe("/a/b")
+      await waitFor(() => expect(currentUrl()).toBe("/a/b?tab=c"))
     })
 
     it("leaves a click with a modifier key to the browser", async () => {
       const { user } = await renderWithProviders(
         <Link href="/a/b" passHref>
           <a>tab</a>
-        </Link>
+        </Link>,
+        options
       )
 
       await user.keyboard("{Meta>}")

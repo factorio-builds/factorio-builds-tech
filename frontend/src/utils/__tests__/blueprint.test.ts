@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { IDecodedBlueprintData } from "../../types"
 import {
   decodeBlueprint,

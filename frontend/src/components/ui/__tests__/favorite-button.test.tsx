@@ -1,4 +1,5 @@
-import { screen } from "@testing-library/react"
+import { screen, waitFor } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 import { http, HttpResponse } from "msw"
 import { fullBuild, loggedIn } from "../../../test/fixtures"
 import { renderWithProviders } from "../../../test/renderWithProviders"
@@ -48,15 +49,19 @@ describe("FavoriteButton", () => {
 
     await user.click(screen.getByRole("button"))
 
-    await vi.waitFor(() =>
-      expect(screen.getByRole("button")).toHaveClass("is-error")
-    )
+    // the error has no text
+    await waitFor(() => expect(screen.getByRole("button")).toHaveClass("is-error"))
     expect(screen.getByRole("button")).toHaveAccessibleName("Favorite 3")
   })
 
-  it("cannot be clicked by a visitor", async () => {
+  it("does nothing when a visitor clicks", async () => {
     await renderWithProviders(<FavoriteButton build={fullBuild()} />)
+    // the stylesheet already ignores the pointer, which is not under test here
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
 
-    expect(screen.getByRole("button")).not.toHaveClass("is-clickable")
+    await user.click(screen.getByRole("button"))
+
+    // a request would fail the test, since none is declared
+    expect(screen.getByRole("button")).toHaveAccessibleName("Favorite 3")
   })
 })

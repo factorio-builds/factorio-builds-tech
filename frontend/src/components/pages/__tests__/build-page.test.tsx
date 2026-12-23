@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react"
+import { screen, waitFor, within } from "@testing-library/react"
 import { http, HttpResponse } from "msw"
 import { useRouter } from "../../../lib/router"
 import {
@@ -7,28 +7,25 @@ import {
   fullBuild,
 } from "../../../test/fixtures"
 import { renderWithProviders } from "../../../test/renderWithProviders"
-import { api, server } from "../../../test/server"
+import { api, server, servePayload } from "../../../test/server"
 import { stubImage } from "../../../test/stubImage"
-import { IFullBuild, IFullPayload } from "../../../types/models"
+import { IFullBuild } from "../../../types/models"
 import BuildPage from "../BuildPage"
 
 function Page({ build }: { build: IFullBuild }) {
   return <BuildPage build={build} router={useRouter()} />
 }
 
-function serve(payload: IFullPayload) {
-  server.use(
-    http.get(api(`/payloads/${payload.hash}`), () => HttpResponse.json(payload))
-  )
-}
-
 beforeEach(() => void stubImage())
-afterEach(() => vi.unstubAllGlobals())
+
+// Every tab is in the document, and the stylesheet hides all but the active one.
+const activeTab = () =>
+  within(document.querySelector<HTMLElement>("div.is-active")!)
 
 describe("BuildPage", () => {
   it("shows the build", async () => {
     const payload = blueprintPayload()
-    serve(payload)
+    servePayload(payload)
 
     await renderWithProviders(<Page build={fullBuild(payload)} />)
 
@@ -52,21 +49,23 @@ describe("BuildPage", () => {
       entities: { accumulator: 21, "solar-panel": 25 },
       tiles: { "refined-concrete": 4 },
     })
-    serve(payload)
+    servePayload(payload)
 
-    await renderWithProviders(<Page build={fullBuild(payload)} />)
+    await renderWithProviders(<Page build={fullBuild(payload)} />, {
+      url: "/alice/solar-field?tab=required-items",
+    })
 
-    expect(screen.getAllByText(/^× /).map((el) => el.textContent)).toEqual([
+    expect(activeTab().getAllByText(/^× /).map((el) => el.textContent)).toEqual([
       "× 25",
       "× 21",
       "× 4",
     ])
-    expect(screen.getByText("solar panel")).toBeInTheDocument()
+    expect(activeTab().getByText("solar panel")).toBeInTheDocument()
   })
 
   it("marks the tab in the URL as active", async () => {
     const payload = blueprintPayload()
-    serve(payload)
+    servePayload(payload)
 
     await renderWithProviders(<Page build={fullBuild(payload)} />, {
       url: "/alice/solar-field?tab=blueprint-json",
@@ -82,12 +81,13 @@ describe("BuildPage", () => {
 
   it("shows the blueprint string, and copies it", async () => {
     const payload = blueprintPayload()
-    serve(payload)
+    servePayload(payload)
     const { user } = await renderWithProviders(
-      <Page build={fullBuild(payload)} />
+      <Page build={fullBuild(payload)} />,
+      { url: "/alice/solar-field?tab=blueprint-string" }
     )
 
-    expect(screen.getByDisplayValue(payload.encoded)).toBeInTheDocument()
+    expect(activeTab().getByDisplayValue(payload.encoded)).toBeInTheDocument()
     await user.click(screen.getByRole("button", { name: "Copy to clipboard" }))
 
     expect(await navigator.clipboard.readText()).toBe(payload.encoded)
@@ -95,7 +95,7 @@ describe("BuildPage", () => {
 
   it("only links to the edit page when the API allows it", async () => {
     const payload = blueprintPayload()
-    serve(payload)
+    servePayload(payload)
     const build = fullBuild(payload)
 
     const { unmount } = await renderWithProviders(<Page build={build} />)
@@ -130,7 +130,7 @@ describe("BuildPage", () => {
         label: "Inner book",
       }),
     ])
-    serve(payload)
+    servePayload(payload)
     const { user } = await renderWithProviders(
       <Page build={fullBuild(payload)} />
     )

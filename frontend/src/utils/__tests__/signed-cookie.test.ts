@@ -1,3 +1,5 @@
+// @vitest-environment node
+import { knownBug } from "../../test/knownBug"
 import { signCookie, verifyCookie } from "../signed-cookie"
 
 describe("signed cookies", () => {
@@ -31,8 +33,9 @@ describe("signed cookies", () => {
     }
   )
 
-  // Bug: atob throws, so a garbled cookie gives a 500 instead of a 401.
-  it.fails("rejects a signature that is not base64", async () => {
-    expect(await verifyCookie("body.%%%", "secret")).toBeNull()
+  it("rejects a signature that is not base64", async () => {
+    await knownBug("atob throws, so the request fails with a 500", async () =>
+      expect(await verifyCookie("body.%%%", "secret")).toBeNull()
+    )
   })
 })

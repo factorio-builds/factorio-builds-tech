@@ -1,29 +1,16 @@
 import { screen, waitFor } from "@testing-library/react"
 import { renderWithProviders } from "../../../test/renderWithProviders"
 import { stubImage } from "../../../test/stubImage"
+import { stubWidth } from "../../../test/stubWidth"
 import BuildImage from "../BuildImage"
 import ImageUpload from "../ImageUpload"
-
-afterEach(() => vi.unstubAllGlobals())
 
 const cover = { href: "/covers/1", width: 300, height: 200, size: 1 }
 
 describe("BuildImage", () => {
   it("loads the size that fits the rendered width", async () => {
     stubImage()
-    vi.stubGlobal(
-      "ResizeObserver",
-      class {
-        constructor(private callback: ResizeObserverCallback) {}
-        observe() {
-          this.callback(
-            [{ contentRect: { width: 250 } } as ResizeObserverEntry],
-            this as never
-          )
-        }
-        disconnect() {}
-      }
-    )
+    stubWidth(250)
 
     const { container } = await renderWithProviders(<BuildImage image={cover} />)
     const image = container.querySelector("img")!

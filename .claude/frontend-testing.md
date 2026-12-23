@@ -141,9 +141,9 @@ import { api, server } from "../../../test/server"
 server.use(http.get(api("/builds"), () => HttpResponse.json({ builds: [] })))
 ```
 
-There are no default handlers. `src/test/fixtures.ts` has builds, payloads and encoded blueprint strings. jsdom's `FormData` does not survive the trip through `fetch`, so tests of multipart requests stub `fetch` (see `build-form-page.test.tsx`).
+There are no default handlers. `src/test/fixtures.ts` has builds, payloads and encoded blueprint strings.
 
-`onUnhandledRequest: "error"` is deliberate — it forces every test to declare which endpoints it cares about, instead of silently letting real requests fall through.
+A request without a handler fails the test, even when the app catches the error.
 
 ### Authentication
 
@@ -162,15 +162,17 @@ Don't snapshot CSS or whole large components. Snapshots are appropriate for smal
 - **Don't test the framework.** No tests verifying that `<Link>` navigates or that `useState` updates state. Test your logic.
 - **Use `vi.useFakeTimers()`** for components with timeouts, intervals, or debounce. Otherwise tests are slow and flaky.
 - **Use the jest-dom matchers** (`toBeInTheDocument`, `toHaveAttribute`). `src/test/setupTests.ts` loads them.
-- **Describe a known bug with `it.fails`.** Assert the correct behaviour and put the cause in a `// Bug:` comment. The test starts to fail when the bug is fixed; then change it to `it`.
+- **Wrap the assertion of a known bug in `knownBug(cause, assertion)`.** Assert the correct behaviour. The test fails once the bug is fixed; then remove the wrapper. Don't use `it.fails`: it also accepts a failure in an earlier step.
 - **No conditional logic in tests.** No `if`, no `try/catch` swallowing failures. If a test needs branches, it's really two tests.
 
 ## Helpers in `src/test/`
 
 - `renderWithProviders.tsx`: `render` with a router, store, query client and `user-event` instance.
-- `server.ts`: the MSW server and `api(path)`.
+- `server.ts`: the MSW server, `api(path)` and `servePayload(payload)`.
 - `fixtures.ts`: builds, payloads, blueprint strings, a logged-in state.
 - `stubImage.ts`: makes `new Image()` load, fail or stay pending.
+- `stubWidth.ts`: gives observed elements a width.
+- `knownBug.ts`: asserts behaviour that is still broken.
 - `setupTests.ts`: matchers, MSW lifecycle, and the browser APIs that jsdom lacks.
 
 ## Further reading

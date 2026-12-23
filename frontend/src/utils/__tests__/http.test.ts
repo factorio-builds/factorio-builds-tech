@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { http as mock, HttpResponse } from "msw"
 import { api, server } from "../../test/server"
 import { http, HttpError } from "../http"
