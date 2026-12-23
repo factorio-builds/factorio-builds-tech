@@ -97,7 +97,7 @@ Test the hook's *output* (final values, returned callbacks) rather than every in
 
 ### Redux
 
-Render with a real store seeded with the slice under test. **Do not mock `useSelector` or `useDispatch`** — those mocks rot the moment the slice shape changes. When you find yourself writing the same provider boilerplate twice, extract a `renderWithStore(ui, { preloadedState })` helper into `src/test/`.
+Render with a real store seeded with the slice under test. **Do not mock `useSelector` or `useDispatch`** — those mocks rot the moment the slice shape changes. Use `renderWithProviders(ui, { preloadedState })` from `src/test/`; it returns the store.
 
 ### TanStack Router
 
@@ -116,11 +116,11 @@ const router = createRouter({
 render(<RouterProvider router={router} />)
 ```
 
-Assert on the URL via `router.state.location.pathname` or on what the destination route renders after navigation. When this gets repetitive, extract a `renderWithRouter(component, { path, routes })` helper.
+Assert on the URL via `router.state.location.pathname` or on what the destination route renders after navigation. `renderWithProviders(ui, { url, path })` does this and returns `currentUrl()`.
 
 ### TanStack Query
 
-When/if this is adopted: give every test its own `QueryClient`. Never share clients across tests — cache bleed will bite. Mock at the network layer with MSW, not by stubbing the query hook.
+Give every test its own `QueryClient` (`renderWithProviders` does). Never share clients across tests — cache bleed will bite. Mock at the network layer with MSW, not by stubbing the query hook.
 
 ```tsx
 const queryClient = new QueryClient({
@@ -133,34 +133,24 @@ render(<QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>)
 
 ### Network — MSW
 
-Not yet wired into this repo. When component tests start needing realistic API responses, reach for **MSW** (`msw`) before reaching for `vi.mock("axios-hooks", …)`. MSW intercepts at the network layer, so the same handlers work for axios-hooks, fetch, and TanStack Query without coupling tests to the HTTP client.
-
-Setup, when added:
+Declare the responses a test needs with `server.use(...)`, and build URLs with `api(path)`:
 
 ```ts
-// src/test/server.ts
-import { setupServer } from "msw/node"
-import { handlers } from "./handlers"
-export const server = setupServer(...handlers)
+import { api, server } from "../../../test/server"
+
+server.use(http.get(api("/builds"), () => HttpResponse.json({ builds: [] })))
 ```
 
-```ts
-// src/test/setupTests.ts (referenced from vite.config.ts → test.setupFiles)
-import "@testing-library/jest-dom/vitest"
-import { server } from "./server"
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }))
-afterEach(() => server.resetHandlers())
-afterAll(() => server.close())
-```
+There are no default handlers. `src/test/fixtures.ts` has builds, payloads and encoded blueprint strings.
 
-`onUnhandledRequest: "error"` is deliberate — it forces every test to declare which endpoints it cares about, instead of silently letting real requests fall through.
+A request without a handler fails the test, even when the app catches the error.
 
 ### Authentication
 
 The app uses a custom OIDC handler against IdentityServer (`src/routes/api/auth.$.ts`) with a session cookie — there is no `@auth0/auth0-react` provider to stub. For components that depend on the authenticated user:
 
-- Once MSW lands, mock the `/api/auth/me` endpoint to return the desired session payload.
-- Until then, if a test needs an authenticated state, factor the user lookup behind a small hook or context so tests can swap it. Don't reach into the route handler from a component test.
+- Pass `preloadedState: loggedIn` (from `src/test/fixtures.ts`) to `renderWithProviders`.
+- Test the route handler itself in the node environment, against a fake identity server (see `src/routes/__tests__/auth.test.ts`).
 
 ### Stitches / styling
 
@@ -171,17 +161,19 @@ Don't snapshot CSS or whole large components. Snapshots are appropriate for smal
 - **Arrange → act → assert.** If a test has two `act` blocks and three assertion clusters, split it.
 - **Don't test the framework.** No tests verifying that `<Link>` navigates or that `useState` updates state. Test your logic.
 - **Use `vi.useFakeTimers()`** for components with timeouts, intervals, or debounce. Otherwise tests are slow and flaky.
-- **Import `@testing-library/jest-dom/vitest`** in a `setupTests.ts` (referenced from `vite.config.ts` `setupFiles`) when you start using matchers like `toBeInTheDocument`, `toHaveAttribute`. Currently the suite leans on `toBeTruthy()` — fine for now, but jest-dom matchers give better failure messages.
-- **Skip with a TODO, don't delete.** When a test is broken by a known pre-existing issue, `it.skip` with an inline comment explaining what would need to change (see the `it.skip` in `useDistributeToColumn.test.tsx`).
+- **Use the jest-dom matchers** (`toBeInTheDocument`, `toHaveAttribute`). `src/test/setupTests.ts` loads them.
+- **Wrap the assertion of a known bug in `knownBug(cause, assertion)`.** Assert the correct behaviour. The test fails once the bug is fixed; then remove the wrapper. Don't use `it.fails`: it also accepts a failure in an earlier step.
 - **No conditional logic in tests.** No `if`, no `try/catch` swallowing failures. If a test needs branches, it's really two tests.
 
-## Helpers worth adding when the suite grows
+## Helpers in `src/test/`
 
-These don't exist yet; add when the duplication starts to hurt:
-
-- `src/test/setupTests.ts` — imports `@testing-library/jest-dom/vitest`, wired via `vite.config.ts` → `test.setupFiles`.
-- `src/test/renderWithProviders.tsx` — wraps `render` with Router + Redux store. Accepts `{ preloadedState, route }`. Pays for itself by the third component test.
-- `src/test/server.ts` — MSW server + default handlers, with lifecycle hooks in `setupTests.ts`.
+- `renderWithProviders.tsx`: `render` with a router, store, query client and `user-event` instance.
+- `server.ts`: the MSW server, `api(path)` and `servePayload(payload)`.
+- `fixtures.ts`: builds, payloads, blueprint strings, a logged-in state.
+- `stubImage.ts`: makes `new Image()` load, fail or stay pending.
+- `stubWidth.ts`: gives observed elements a width.
+- `knownBug.ts`: asserts behaviour that is still broken.
+- `setupTests.ts`: matchers, MSW lifecycle, and the browser APIs that jsdom lacks.
 
 ## Further reading
 

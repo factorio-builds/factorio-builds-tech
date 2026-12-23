@@ -1,4 +1,3 @@
-import React from "react"
 import Link from "../../../lib/Link"
 import Editor from "../../../icons/editor"
 import Raw from "../../../icons/raw"

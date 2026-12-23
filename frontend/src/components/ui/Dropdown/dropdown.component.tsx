@@ -3,13 +3,12 @@ import { useButton } from "@react-aria/button"
 import { FocusScope } from "@react-aria/focus"
 import { useFocus } from "@react-aria/interactions"
 import { useMenuTrigger } from "@react-aria/menu"
-import { useMenu, useMenuItem } from "@react-aria/menu"
+import { AriaMenuOptions, useMenu, useMenuItem } from "@react-aria/menu"
 import { useOverlay, DismissButton } from "@react-aria/overlays"
 import { mergeProps } from "@react-aria/utils"
 import { Item } from "@react-stately/collections"
-import { useMenuTriggerState } from "@react-stately/menu"
+import { MenuTriggerProps, useMenuTriggerState } from "@react-stately/menu"
 import { useTreeState, TreeProps, TreeState } from "@react-stately/tree"
-import { MenuTriggerProps } from "@react-types/menu"
 import { CollectionChildren, Node, FocusStrategy } from "@react-types/shared"
 import cx from "classnames"
 import Caret from "../../../icons/caret"
@@ -27,8 +26,8 @@ type IDropdownProps = React.PropsWithChildren<{
 }>
 
 interface IMenuProps extends TreeProps<TUknownObject> {
-  domProps: React.HTMLAttributes<HTMLElement>
-  autoFocus: FocusStrategy
+  domProps: Omit<AriaMenuOptions<unknown>, "autoFocus">
+  autoFocus?: FocusStrategy
   onAction: () => void
   onClose: () => void
 }
@@ -65,7 +64,7 @@ function MenuButton(props: IMenuButton): JSX.Element {
           {...props}
           domProps={menuProps}
           // eslint-disable-next-line jsx-a11y/no-autofocus
-          autoFocus={state.focusStrategy}
+          autoFocus={state.focusStrategy ?? undefined}
           onClose={() => state.close()}
         />
       )}

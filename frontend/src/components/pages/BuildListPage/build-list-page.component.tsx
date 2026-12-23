@@ -1,4 +1,3 @@
-import React from "react"
 import { useBuildsSearch } from "../../../hooks/useBuildsSearch"
 import { useAppSelector } from "../../../redux/store"
 import BuildCardList from "../../ui/BuildCardList"

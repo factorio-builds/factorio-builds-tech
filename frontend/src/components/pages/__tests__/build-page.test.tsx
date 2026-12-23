@@ -1,0 +1,171 @@
+import { screen, waitFor, within } from "@testing-library/react"
+import { http, HttpResponse } from "msw"
+import { useRouter } from "../../../lib/router"
+import {
+  blueprintPayload,
+  bookPayload,
+  fullBuild,
+} from "../../../test/fixtures"
+import { renderWithProviders } from "../../../test/renderWithProviders"
+import { api, server, servePayload } from "../../../test/server"
+import { stubImage } from "../../../test/stubImage"
+import { IFullBuild } from "../../../types/models"
+import BuildPage from "../BuildPage"
+
+function Page({ build }: { build: IFullBuild }) {
+  return <BuildPage build={build} router={useRouter()} />
+}
+
+beforeEach(() => void stubImage())
+
+// Every tab is in the document, and the stylesheet hides all but the active one.
+const activeTab = () =>
+  within(document.querySelector<HTMLElement>("div.is-active")!)
+
+describe("BuildPage", () => {
+  it("shows the build", async () => {
+    const payload = blueprintPayload()
+    servePayload(payload)
+
+    await renderWithProviders(<Page build={fullBuild(payload)} />)
+
+    expect(
+      screen.getByRole("heading", { name: "Solar field" })
+    ).toBeInTheDocument()
+    expect(screen.getByText("ratio").tagName).toBe("STRONG")
+    expect(screen.getByText("/power/solar")).toBeInTheDocument()
+    expect(screen.getByText("Alice")).toHaveAttribute("href", "/alice/builds")
+    expect(document.title).toBe("Factorio Builds | Solar field")
+    await waitFor(() =>
+      expect(screen.getByText("Raw").closest("a")).toHaveAttribute(
+        "href",
+        payload._links.raw.href
+      )
+    )
+  })
+
+  it("lists the required items, the most used first", async () => {
+    const payload = blueprintPayload({
+      entities: { accumulator: 21, "solar-panel": 25 },
+      tiles: { "refined-concrete": 4 },
+    })
+    servePayload(payload)
+
+    await renderWithProviders(<Page build={fullBuild(payload)} />, {
+      url: "/alice/solar-field?tab=required-items",
+    })
+
+    expect(activeTab().getAllByText(/^× /).map((el) => el.textContent)).toEqual([
+      "× 25",
+      "× 21",
+      "× 4",
+    ])
+    expect(activeTab().getByText("solar panel")).toBeInTheDocument()
+  })
+
+  it("marks the tab in the URL as active", async () => {
+    const payload = blueprintPayload()
+    servePayload(payload)
+
+    await renderWithProviders(<Page build={fullBuild(payload)} />, {
+      url: "/alice/solar-field?tab=blueprint-json",
+    })
+
+    expect(screen.getByText("blueprint json")).toHaveClass("is-active")
+    expect(screen.getByText("details")).not.toHaveClass("is-active")
+    expect(screen.getByText("required items")).toHaveAttribute(
+      "href",
+      "/alice/solar-field?tab=required-items"
+    )
+  })
+
+  it("shows the blueprint string, and copies it", async () => {
+    const payload = blueprintPayload()
+    servePayload(payload)
+    const { user } = await renderWithProviders(
+      <Page build={fullBuild(payload)} />,
+      { url: "/alice/solar-field?tab=blueprint-string" }
+    )
+
+    expect(activeTab().getByDisplayValue(payload.encoded)).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Copy to clipboard" }))
+
+    expect(await navigator.clipboard.readText()).toBe(payload.encoded)
+  })
+
+  it("only links to the edit page when the API allows it", async () => {
+    const payload = blueprintPayload()
+    servePayload(payload)
+    const build = fullBuild(payload)
+
+    const { unmount } = await renderWithProviders(<Page build={build} />)
+    expect(screen.queryByText("edit build")).not.toBeInTheDocument()
+    unmount()
+
+    await renderWithProviders(
+      <Page
+        build={{
+          ...build,
+          _links: { ...build._links, edit: build._links.self },
+        }}
+      />
+    )
+    expect(screen.getByText("edit build").closest("a")).toHaveAttribute(
+      "href",
+      "/alice/solar-field/edit"
+    )
+  })
+
+  it("shows the content of a book", async () => {
+    const payload = bookPayload([
+      blueprintPayload({
+        hash: "1",
+        label: "Panels",
+        description: "First line\nSecond line",
+        entities: { "solar-panel": 1 },
+        tiles: { landfill: 2 },
+      }),
+      bookPayload([blueprintPayload({ hash: "2", label: "Nested" })], {
+        hash: "3",
+        label: "Inner book",
+      }),
+    ])
+    servePayload(payload)
+    const { user } = await renderWithProviders(
+      <Page build={fullBuild(payload)} />
+    )
+
+    expect(await screen.findByText("blueprints (2)")).toBeInTheDocument()
+    expect(
+      screen.getByText("Contains 1 entity & 2 tiles")
+    ).toBeInTheDocument()
+    expect(screen.getByText("Contains 1 blueprints")).toBeInTheDocument()
+
+    const [first, second] = screen.getAllByRole("button", { name: "expand" })
+    await user.click(first)
+    expect(screen.getByText(/Second line/)).toBeInTheDocument()
+    expect(screen.getByText("View in editor").closest("a")).toHaveAttribute(
+      "href",
+      `https://fbe.teoxoy.com/?source=${api("/payloads/1/raw")}`
+    )
+
+    expect(screen.queryByText("Nested")).not.toBeInTheDocument()
+    await user.click(second)
+    expect(screen.getByText("Nested")).toBeInTheDocument()
+  })
+
+  it("says when the content of a book cannot be loaded", async () => {
+    const payload = bookPayload([])
+    server.use(
+      http.get(
+        api(`/payloads/${payload.hash}`),
+        () => new HttpResponse(null, { status: 500 })
+      )
+    )
+
+    await renderWithProviders(<Page build={fullBuild(payload)} />)
+
+    expect(await screen.findByText("error?")).toBeInTheDocument()
+    expect(screen.getByText("blueprints (...)")).toBeInTheDocument()
+  })
+})

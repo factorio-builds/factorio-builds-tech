@@ -38,14 +38,14 @@ describe("useDistributeToColumn", () => {
     "distributes by the right amount of %i columns",
     (a) => {
       expect(
-        useDistributeToColumn(ITEMS as any, a, COL_WIDTH, GUTTER)
+        useDistributeToColumn(ITEMS as any, a, COL_WIDTH, GUTTER, 0)
       ).toHaveLength(a)
     }
   )
 
   it("distributes when no items are passed", () => {
     const items = [] as any
-    expect(useDistributeToColumn(items, 3, COL_WIDTH, GUTTER)).toEqual([
+    expect(useDistributeToColumn(items, 3, COL_WIDTH, GUTTER, 0)).toEqual([
       [],
       [],
       [],
@@ -57,7 +57,7 @@ describe("useDistributeToColumn", () => {
       { id: 1, _links: { cover: { width: 250, height: 250 } } },
       { id: 2, _links: { cover: { width: 250, height: 140 } } },
     ]
-    expect(useDistributeToColumn(items as any, 3, COL_WIDTH, GUTTER)).toEqual([
+    expect(useDistributeToColumn(items as any, 3, COL_WIDTH, GUTTER, 0)).toEqual([
       [{ id: 1, _links: { cover: { width: 250, height: 250 } } }],
       [{ id: 2, _links: { cover: { width: 250, height: 140 } } }],
       [],
@@ -70,19 +70,15 @@ describe("useDistributeToColumn", () => {
       { id: 2, _links: { cover: { width: 250, height: 140 } } },
       { id: 3, _links: { cover: { width: 250, height: 458 } } },
     ]
-    expect(useDistributeToColumn(items as any, 3, COL_WIDTH, GUTTER)).toEqual([
+    expect(useDistributeToColumn(items as any, 3, COL_WIDTH, GUTTER, 0)).toEqual([
       [{ id: 1, _links: { cover: { width: 250, height: 250 } } }],
       [{ id: 2, _links: { cover: { width: 250, height: 140 } } }],
       [{ id: 3, _links: { cover: { width: 250, height: 458 } } }],
     ])
   })
 
-  // TODO: useDistributeToColumn grew a 5th `extraHeightPerCard` arg that this
-  // call site never supplies, which makes every height NaN and collapses the
-  // algorithm into round-robin. Either pass the missing arg or regenerate
-  // OUTPUT for the round-robin behavior. Pre-existing — jest was never in CI.
-  it.skip("returns the expected output", () => {
-    expect(useDistributeToColumn(ITEMS as any, 3, COL_WIDTH, GUTTER)).toEqual(
+  it("returns the expected output", () => {
+    expect(useDistributeToColumn(ITEMS as any, 3, COL_WIDTH, GUTTER, 0)).toEqual(
       OUTPUT
     )
   })
@@ -108,7 +104,7 @@ describe("useDistributeToColumn", () => {
         },
       },
     ]
-    expect(useDistributeToColumn(items as any, 3, COL_WIDTH, GUTTER)).toEqual([
+    expect(useDistributeToColumn(items as any, 3, COL_WIDTH, GUTTER, 0)).toEqual([
       [
         {
           id: 1,
@@ -142,7 +138,7 @@ describe("useDistributeToColumn", () => {
       { id: 2, _links: { cover: { width: 0, height: 0 } } },
       { id: 3, _links: { cover: { width: 250, height: 458 } } },
     ]
-    expect(useDistributeToColumn(items as any, 3, COL_WIDTH, GUTTER)).toEqual([
+    expect(useDistributeToColumn(items as any, 3, COL_WIDTH, GUTTER, 0)).toEqual([
       [
         {
           id: 1,

@@ -1,4 +1,3 @@
-import React from "react"
 import { IThinBuild } from "../../../types/models"
 import BuildList from "../../ui/BuildList"
 import Container from "../../ui/Container"
