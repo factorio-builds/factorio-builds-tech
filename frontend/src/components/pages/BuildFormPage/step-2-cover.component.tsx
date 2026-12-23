@@ -24,7 +24,7 @@ const Step2Cover: React.FC<IStep2CoverProps> = (props) => {
     // props.formikProps.setFieldValue("cover.crop.width", image.width)
     // props.formikProps.setFieldValue("cover.crop.height", image.height)
     props.formikProps.setFieldValue("cover.file", image.file)
-    props.formikProps.setFieldTouched("cover.file")
+    props.formikProps.setFieldTouched("cover.file", true, false)
   }
 
   function selectRenderedCover(

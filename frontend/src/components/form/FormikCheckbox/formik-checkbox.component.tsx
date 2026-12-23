@@ -23,7 +23,8 @@ const FormikCheckbox: React.FC<IFormikCheckboxProps> = (props) => {
     } else {
       handleChangeSingle(isChecked)
     }
-    props.form.setFieldTouched(field.name)
+    // the change validates already, and here the value is still the old one
+    props.form.setFieldTouched(field.name, true, false)
   }
 
   const handleChangeSingle = (isChecked: boolean) => {

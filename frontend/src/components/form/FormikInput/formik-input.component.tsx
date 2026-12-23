@@ -24,6 +24,8 @@ const FormikInput: React.FC<IFormikInputProps> = ({
   ...restProps
 }) => {
   const [field] = useField(restProps.field.name)
+  // The change validates already. Validating here again would use the old value.
+  const touch = () => restProps.form.setFieldTouched(field.name, true, false)
 
   if (type === "textarea") {
     return (
@@ -32,7 +34,7 @@ const FormikInput: React.FC<IFormikInputProps> = ({
         name={field.name}
         onChange={(e) => {
           field.onChange(e)
-          restProps.form.setFieldTouched(field.name)
+          touch()
         }}
         onKeyPress={restProps.onKeyPress}
         value={field.value}
@@ -50,7 +52,7 @@ const FormikInput: React.FC<IFormikInputProps> = ({
         value={field.value}
         onChange={(value) => {
           restProps.form.setFieldValue(field.name, value)
-          restProps.form.setFieldTouched(field.name)
+          touch()
         }}
       />
     )
@@ -62,7 +64,7 @@ const FormikInput: React.FC<IFormikInputProps> = ({
       name={field.name}
       onChange={(e) => {
         field.onChange(e)
-        restProps.form.setFieldTouched(field.name)
+        touch()
       }}
       onKeyPress={restProps.onKeyPress}
       value={field.value}
