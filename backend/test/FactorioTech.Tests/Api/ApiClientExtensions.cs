@@ -1,5 +1,4 @@
 using FactorioTech.Tests.Helpers;
-using FluentAssertions;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -9,23 +8,6 @@ namespace FactorioTech.Tests.Api;
 
 public static class ApiClientExtensions
 {
-    public static async Task<JsonElement> ReadJson(this HttpResponseMessage response) =>
-        await response.Content.ReadFromJsonAsync<JsonElement>();
-
-    /// <summary>
-    ///     Asserts the status and includes the body in the message, which usually names the reason.
-    /// </summary>
-    public static async Task<JsonElement> ShouldReturn(this Task<HttpResponseMessage> request, HttpStatusCode status)
-    {
-        var response = await request;
-        var body = await response.Content.ReadAsStringAsync();
-        response.StatusCode.Should().Be(status, "the response body is {0}", body);
-
-        return response.Content.Headers.ContentType?.MediaType?.EndsWith("json") == true
-            ? JsonSerializer.Deserialize<JsonElement>(body)
-            : default;
-    }
-
     public static async Task<string> CreatePayload(this HttpClient client, string encoded)
     {
         var body = await client.PutAsJsonAsync("/payloads", new { encoded }).ShouldReturn(HttpStatusCode.OK);
@@ -47,7 +29,11 @@ public static class ApiClientExtensions
     }
 
     public static MultipartFormDataContent BuildForm(string hash,
-        string? slug = "my-build", string title = "My build", byte[]? cover = null, string[]? tags = null)
+        string? slug = "my-build", string title = "My build", byte[]? cover = null, string[]? tags = null) =>
+        BuildFormWithoutCover(hash, slug, title, tags).WithCoverFile(cover ?? TestImage.Png(1200, 600));
+
+    public static MultipartFormDataContent BuildFormWithoutCover(string hash,
+        string? slug = "my-build", string title = "My build", string[]? tags = null)
     {
         var form = new MultipartFormDataContent
         {
@@ -66,7 +52,13 @@ public static class ApiClientExtensions
             form.Add(new StringContent(tag), "tags");
         }
 
-        return form.WithCoverFile(cover ?? TestImage.Png(1200, 600));
+        return form;
+    }
+
+    public static MultipartFormDataContent With(this MultipartFormDataContent form, string name, string value)
+    {
+        form.Add(new StringContent(value), name);
+        return form;
     }
 
     public static MultipartFormDataContent WithCoverFile(this MultipartFormDataContent form, byte[] image)

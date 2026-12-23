@@ -58,20 +58,21 @@ public class OtherEndpointsTests
     }
 
     [Theory]
-    [InlineData("item", "inserter", "inserter.png", 32)]
-    [InlineData("item", "stone-wall", "wall.png", 64)]
-    [InlineData("virtual", "signal-a", "signal/signal_a.png", 16)]
-    public async Task GameIcon_ShouldBeCutFromTheGameFiles(string type, string key, string file, int size)
+    [InlineData("item", "inserter", "inserter.png", 32, 64)]
+    [InlineData("item", "stone-wall", "wall.png", 64, 0)]
+    [InlineData("virtual", "signal-a", "signal/signal_a.png", 16, 96)]
+    public async Task GameIcon_ShouldBeCutFromTheGameFiles(string type, string key, string file, int size, int offset)
     {
         // the game stores all sizes of an icon next to each other
         var container = api.Blobs.GetBlobContainerClient("factorio");
         await container.CreateIfNotExistsAsync();
         await container.GetBlobClient($"1.1.61/data/base/graphics/icons/{file}")
-            .UploadAsync(new MemoryStream(TestImage.Png(120, 64)), overwrite: true);
+            .UploadAsync(new MemoryStream(TestImage.Png(120, 64, marked: new Rectangle(offset, 0, size, size))), overwrite: true);
 
-        var icon = Image.Load(await api.CreateClient().GetByteArrayAsync($"/assets/icon/{size}/{type}/{key}.png"));
+        var icon = await api.CreateClient().GetByteArrayAsync($"/assets/icon/{size}/{type}/{key}.png");
 
-        icon.Size().Should().Be(new Size(size, size));
+        Image.Load(icon).Size().Should().Be(new Size(size, size));
+        TestImage.IsAllMarked(icon).Should().BeTrue();
     }
 
     [Fact]

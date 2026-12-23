@@ -30,10 +30,7 @@ public class Browser
             .FirstOrDefault(f => f.Contains(formContaining));
         form.Should().NotBeNull("the page should have a form containing \"{0}\": {1}", formContaining, Html);
 
-        var fields = Regex.Matches(form!, "<input[^>]*>").Select(m => m.Value)
-            .Where(input => Attribute(input, "name") != null)
-            .GroupBy(input => Attribute(input, "name")!)
-            .ToDictionary(g => g.Key, g => Attribute(g.First(), "value") ?? string.Empty);
+        var fields = Inputs(form!);
         foreach (var (name, value) in values ?? new Dictionary<string, string>())
         {
             fields[name] = value;
@@ -54,10 +51,13 @@ public class Browser
     public async Task<HttpResponseMessage> Post(string url, Dictionary<string, string> form) =>
         await client.PostAsync(new Uri(Url, url), new FormUrlEncodedContent(form));
 
-    public string? Field(string name) => Regex.Matches(Html, "<input[^>]*>").Select(m => m.Value)
-        .Where(input => Attribute(input, "name") == name)
-        .Select(input => Attribute(input, "value"))
-        .FirstOrDefault();
+    public string? Field(string name) => Inputs(Html).GetValueOrDefault(name);
+
+    private static Dictionary<string, string> Inputs(string html) =>
+        Regex.Matches(html, "<input[^>]*>").Select(m => m.Value)
+            .Where(input => Attribute(input, "name") != null)
+            .GroupBy(input => Attribute(input, "name")!)
+            .ToDictionary(g => g.Key, g => Attribute(g.First(), "value") ?? string.Empty);
 
     private async Task Follow(HttpResponseMessage response)
     {

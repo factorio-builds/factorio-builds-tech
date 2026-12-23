@@ -1,5 +1,7 @@
 using FactorioTech.Core.Domain;
 using FactorioTech.Identity;
+using FactorioTech.Identity.Configuration;
+using FactorioTech.Tests.Helpers;
 using FluentAssertions;
 using IdentityModel;
 using Microsoft.AspNetCore.Identity;
@@ -7,10 +9,8 @@ using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
 using System.IdentityModel.Tokens.Jwt;
 using System.Net;
-using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.Json;
 using Xunit;
 
 namespace FactorioTech.Tests.Identity;
@@ -19,7 +19,7 @@ namespace FactorioTech.Tests.Identity;
 [Trait("Type", "Slow")]
 public class LoginTests
 {
-    private const string CallbackUrl = "https://local.factorio.tech/api/auth/callback";
+    private static readonly OAuthClientConfig.OAuthClientSettings Website = new OAuthClientConfig().OAuthClients.Web;
 
     private readonly IdentityFixture identity;
 
@@ -89,21 +89,19 @@ public class LoginTests
 
         await browser.Submit("Input.Username", Credentials("alice", DevDataSeeder.Password));
 
-        browser.Url.ToString().Should().StartWith(CallbackUrl);
+        browser.Url.ToString().Should().StartWith(Website.RedirectUri);
         var callback = QueryHelpers.ParseQuery(browser.Url.Query);
         callback["state"].ToString().Should().Be("the-state");
 
-        var response = await identity.OpenBrowser().Post("https://identity.test/connect/token", new Dictionary<string, string>
+        var tokens = await identity.OpenBrowser().Post("https://identity.test/connect/token", new Dictionary<string, string>
         {
             ["grant_type"] = "authorization_code",
             ["code"] = callback["code"],
-            ["redirect_uri"] = CallbackUrl,
+            ["redirect_uri"] = Website.RedirectUri,
             ["code_verifier"] = verifier,
-            ["client_id"] = "frontend",
-            ["client_secret"] = "511536EF-F270-4058-80CA-1C89C192F69A",
-        });
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        var tokens = await response.Content.ReadFromJsonAsync<JsonElement>();
+            ["client_id"] = Website.ClientId,
+            ["client_secret"] = Website.ClientSecret,
+        }).ShouldReturn(HttpStatusCode.OK);
 
         tokens.GetProperty("refresh_token").GetString().Should().NotBeEmpty();
         var idToken = tokens.GetProperty("id_token").GetString()!;
@@ -115,8 +113,8 @@ public class LoginTests
         }
 
         await browser.Open("https://identity.test/connect/endsession"
-            + $"?id_token_hint={idToken}&post_logout_redirect_uri={Uri.EscapeDataString("https://local.factorio.tech")}");
-        browser.Url.Host.Should().Be("local.factorio.tech");
+            + $"?id_token_hint={idToken}&post_logout_redirect_uri={Uri.EscapeDataString(Website.PostLogoutRedirectUri)}");
+        browser.Url.Should().Be(new Uri(Website.PostLogoutRedirectUri));
         await browser.Open("https://identity.test/manage");
         browser.Path.Should().Be("/login");
     }
@@ -127,7 +125,7 @@ public class LoginTests
         var browser = identity.OpenBrowser();
 
         await browser.Open(AuthorizeUrl("openid", CryptoRandom.CreateUniqueId())
-            .Replace("local.factorio.tech", "evil.example"));
+            .Replace(new Uri(Website.RedirectUri).Host, "evil.example"));
 
         browser.Path.Should().Be("/errors/500");
     }
@@ -337,8 +335,8 @@ public class LoginTests
     private static string AuthorizeUrl(string scope, string verifier) =>
         QueryHelpers.AddQueryString("https://identity.test/connect/authorize", new Dictionary<string, string?>
         {
-            ["client_id"] = "frontend",
-            ["redirect_uri"] = CallbackUrl,
+            ["client_id"] = Website.ClientId,
+            ["redirect_uri"] = Website.RedirectUri,
             ["response_type"] = "code",
             ["scope"] = scope,
             ["state"] = "the-state",

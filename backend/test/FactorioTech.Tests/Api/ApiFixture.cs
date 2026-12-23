@@ -1,6 +1,5 @@
 using Azure.Storage.Blobs;
 using DotNet.Testcontainers.Builders;
-using DotNet.Testcontainers.Configurations;
 using DotNet.Testcontainers.Containers;
 using FactorioTech.Core.Data;
 using FactorioTech.Core.Domain;
@@ -10,7 +9,6 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -44,8 +42,9 @@ public class ApiFixture : IAsyncLifetime
         "Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==";
 
     private readonly RsaSecurityKey signingKey = new(RSA.Create(2048));
+    private readonly TestDatabase database = new();
 
-    private PostgreSqlTestcontainer postgres = null!;
+    private string connectionString = null!;
     private TestcontainersContainer azurite = null!;
     private WebApplicationFactory<FactorioTech.Api.Program> factory = null!;
 
@@ -55,14 +54,6 @@ public class ApiFixture : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        postgres = new TestcontainersBuilder<PostgreSqlTestcontainer>()
-            .WithDatabase(new PostgreSqlTestcontainerConfiguration("postgres:latest")
-            {
-                Database = "postgres",
-                Username = "postgres",
-                Password = "postgres",
-            }).Build();
-
         azurite = new TestcontainersBuilder<TestcontainersContainer>()
             .WithImage("mcr.microsoft.com/azure-storage/azurite")
             .WithCommand("azurite-blob", "--blobHost", "0.0.0.0", "--skipApiVersionCheck")
@@ -71,12 +62,8 @@ public class ApiFixture : IAsyncLifetime
             .WithWaitStrategy(Wait.ForUnixContainer().UntilCommandIsCompleted("nc -z 127.0.0.1 10000"))
             .Build();
 
-        await Task.WhenAll(postgres.StartAsync(), azurite.StartAsync());
-
-        await using (var dbContext = CreateDbContext())
-        {
-            await dbContext.Database.MigrateAsync();
-        }
+        await Task.WhenAll(database.InitializeAsync(), azurite.StartAsync());
+        connectionString = await database.Create();
 
         // the Azure SDK reads the account name from the first part of a host name, but from the path for an IP address
         var azuriteAddress = (await Dns.GetHostAddressesAsync(azurite.Hostname))
@@ -88,7 +75,7 @@ public class ApiFixture : IAsyncLifetime
             builder.UseEnvironment("Production");
             builder.ConfigureAppConfiguration(config => config.AddInMemoryCollection(new Dictionary<string, string>
             {
-                ["ConnectionStrings:Postgres"] = postgres.ConnectionString,
+                ["ConnectionStrings:Postgres"] = connectionString,
                 ["ConnectionStrings:Storage"] =
                     $"DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey={AzuriteKey};"
                     + $"BlobEndpoint=http://{azuriteAddress}:{azurite.GetMappedPublicPort(10000)}/devstoreaccount1;",
@@ -109,10 +96,10 @@ public class ApiFixture : IAsyncLifetime
     public async Task DisposeAsync()
     {
         await factory.DisposeAsync();
-        await Task.WhenAll(postgres.DisposeAsync().AsTask(), azurite.DisposeAsync().AsTask());
+        await Task.WhenAll(database.DisposeAsync(), azurite.DisposeAsync().AsTask());
     }
 
-    public AppDbContext CreateDbContext() => AppDbContextFactory.CreateDbContext(postgres.ConnectionString);
+    public AppDbContext CreateDbContext() => AppDbContextFactory.CreateDbContext(connectionString);
 
     public HttpClient CreateClient() => factory.CreateClient(new WebApplicationFactoryClientOptions
     {

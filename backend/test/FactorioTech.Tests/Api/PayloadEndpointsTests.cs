@@ -5,6 +5,7 @@ using FluentAssertions;
 using SixLabors.ImageSharp;
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Xunit;
 
 namespace FactorioTech.Tests.Api;
@@ -15,7 +16,11 @@ public class PayloadEndpointsTests
 {
     private readonly ApiFixture api;
 
-    public PayloadEndpointsTests(ApiFixture api) => this.api = api;
+    public PayloadEndpointsTests(ApiFixture api)
+    {
+        this.api = api;
+        api.Renderer.Reset();
+    }
 
     [Fact]
     public async Task CreatePayload_ShouldReturnTheParsedBlueprint()
@@ -137,20 +142,22 @@ public class PayloadEndpointsTests
     public async Task Rendering_ShouldBeRequestedOnceAndStored()
     {
         var (client, _) = await api.CreateUser();
-        var hash = await client.CreatePayload();
-        var requests = 0;
-        api.Renderer.Respond = _ =>
-        {
-            requests++;
-            return new HttpResponseMessage { Content = new ByteArrayContent(TestImage.Png(320, 200)) };
-        };
+        var encoded = await UniqueBlueprint.Encode();
+        var hash = await client.CreatePayload(encoded);
+        api.RendererReturns(TestImage.Png(320, 200));
 
         var first = Image.Load(await client.GetByteArrayAsync($"/images/renderings/{hash}"));
         var second = Image.Load(await client.GetByteArrayAsync($"/images/renderings/{hash}"));
 
         first.Size().Should().Be(new Size(320, 200));
         second.Size().Should().Be(first.Size());
-        requests.Should().Be(1);
+
+        var (method, _, body) = api.Renderer.Requests.Should().ContainSingle().Subject;
+        method.Should().Be(HttpMethod.Post);
+        var request = JsonSerializer.Deserialize<JsonElement>(body);
+        request.GetProperty("blueprint").GetString().Should().Be(encoded);
+        request.GetProperty("return_single_image").GetBoolean().Should().BeTrue();
+        request.GetProperty("max_width").GetInt32().Should().BePositive();
     }
 
     [Fact]

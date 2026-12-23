@@ -16,7 +16,11 @@ public class BuildEndpointsTests
 {
     private readonly ApiFixture api;
 
-    public BuildEndpointsTests(ApiFixture api) => this.api = api;
+    public BuildEndpointsTests(ApiFixture api)
+    {
+        this.api = api;
+        api.Renderer.Reset();
+    }
 
     [Fact]
     public async Task CreateBuild_ShouldPublishTheBuildWithItsCover()
@@ -48,16 +52,16 @@ public class BuildEndpointsTests
     public async Task CreateBuild_ShouldCropTheCover()
     {
         var (client, _) = await api.CreateUser();
-        var form = BuildForm(await client.CreatePayload());
-        foreach (var (key, value) in new[] { ("x", "10"), ("y", "20"), ("width", "300"), ("height", "300") })
-        {
-            form.Add(new StringContent(value), $"cover.crop.{key}");
-        }
+        var image = TestImage.Png(1200, 600, marked: new Rectangle(100, 50, 300, 200));
+        var form = BuildForm(await client.CreatePayload(), cover: image)
+            .With("cover.crop.x", "100").With("cover.crop.y", "50")
+            .With("cover.crop.width", "300").With("cover.crop.height", "200");
 
         var build = await client.PostAsync("/builds", form).ShouldReturn(HttpStatusCode.Created);
 
-        var cover = build.GetProperty("_links").GetProperty("cover");
-        cover.GetProperty("width").GetInt32().Should().Be(cover.GetProperty("height").GetInt32());
+        var cover = await client.GetByteArrayAsync(build.Link("cover"));
+        TestImage.IsAllMarked(cover).Should().BeTrue();
+        Image.Load(cover).Size().Should().Be(new Size(800, 533));
     }
 
     [Fact]
@@ -67,10 +71,10 @@ public class BuildEndpointsTests
         var (client, _) = await api.CreateUser();
         var hash = await client.CreatePayload();
 
-        var build = await client.PostAsync("/builds", CoverHashForm(hash, hash)).ShouldReturn(HttpStatusCode.Created);
+        var build = await client.PostAsync("/builds", BuildFormWithoutCover(hash).With("cover.hash", hash)).ShouldReturn(HttpStatusCode.Created);
 
         var cover = Image.Load(await client.GetByteArrayAsync(build.Link("cover")));
-        (cover.Width / cover.Height).Should().Be(2);
+        cover.Size().Should().Be(new Size(800, 400));
     }
 
     [Fact]
@@ -80,7 +84,7 @@ public class BuildEndpointsTests
         var (client, _) = await api.CreateUser();
         var hash = await client.CreatePayload();
 
-        await client.PostAsync("/builds", CoverHashForm(hash, hash)).ShouldReturn(HttpStatusCode.BadRequest);
+        await client.PostAsync("/builds", BuildFormWithoutCover(hash).With("cover.hash", hash)).ShouldReturn(HttpStatusCode.BadRequest);
     }
 
     [Fact]
@@ -179,7 +183,7 @@ public class BuildEndpointsTests
             await client.GetAsync($"{url}/followers"),
             await client.PutAsync($"{url}/followers", null),
             await client.DeleteAsync($"{url}/followers"),
-            await client.PatchAsync(url, new MultipartFormDataContent { { new StringContent("New title"), "title" } }),
+            await client.PatchAsync(url, new MultipartFormDataContent().With("title", "New title")),
             await client.DeleteAsync(url),
             await client.PostAsync($"{url}/versions", VersionForm(await client.CreatePayload(), Guid.NewGuid())),
         };
@@ -194,7 +198,7 @@ public class BuildEndpointsTests
         await client.CreateBuild(tags: new[] { "/belt/balancer", "/power/solar" });
 
         await client.PatchAsync($"/builds/{user.UserName}/my-build",
-            new MultipartFormDataContent { { new StringContent("New title"), "title" } }).ShouldReturn(HttpStatusCode.OK);
+            new MultipartFormDataContent().With("title", "New title")).ShouldReturn(HttpStatusCode.OK);
 
         var build = await client.GetAsync($"/builds/{user.UserName}/my-build").ShouldReturn(HttpStatusCode.OK);
         build.GetProperty("title").GetString().Should().Be("New title");
@@ -222,7 +226,7 @@ public class BuildEndpointsTests
         await owner.CreateBuild();
         var (other, _) = await api.CreateUser();
         var (moderator, _) = await api.CreateUser(Role.Moderator);
-        MultipartFormDataContent Form() => new() { { new StringContent("Moderated"), "title" } };
+        MultipartFormDataContent Form() => new MultipartFormDataContent().With("title", "Moderated");
 
         await other.PatchAsync($"/builds/{user.UserName}/my-build", Form()).ShouldReturn(HttpStatusCode.Forbidden);
         await moderator.PatchAsync($"/builds/{user.UserName}/my-build", Form()).ShouldReturn(HttpStatusCode.OK);
@@ -244,6 +248,17 @@ public class BuildEndpointsTests
         var versions = await client.GetAsync($"/builds/{user.UserName}/my-build/versions").ShouldReturn(HttpStatusCode.OK);
         versions.GetProperty("count").GetInt32().Should().Be(2);
         versions.GetProperty("versions")[1].GetProperty("hash").GetString().Should().Be(hash);
+    }
+
+    [Fact(Skip = "Bug: a new version has to name the id of the previous one, but no response contains it")]
+    public async Task AddVersion_ShouldBePossible_WithWhatTheApiReturns()
+    {
+        var (client, user) = await api.CreateUser();
+        var build = await client.CreateBuild();
+        var previous = build.GetProperty("latest_version").GetProperty("id").GetGuid();
+
+        await client.PostAsync($"/builds/{user.UserName}/my-build/versions",
+            VersionForm(await client.CreatePayload(), previous)).ShouldReturn(HttpStatusCode.Created);
     }
 
     [Fact]
@@ -361,7 +376,7 @@ public class BuildEndpointsTests
         await client.CreateBuild("first", "Aaa");
         await client.CreateBuild("third", "Ccc");
         await client.PatchAsync($"/builds/{user.UserName}/second",
-            new MultipartFormDataContent { { new StringContent("changed"), "description" } });
+            new MultipartFormDataContent().With("description", "changed"));
         Task<string[]> Sorted(string field, string direction) =>
             Slugs(client, $"/users/{user.UserName}/builds?sort_field={field}&sort_direction={direction}");
 
@@ -448,21 +463,6 @@ public class BuildEndpointsTests
         return (await dbContext.Builds.SingleAsync(b => b.OwnerId == owner.Id)).LatestVersionId!.Value;
     }
 
-    private static MultipartFormDataContent VersionForm(string hash, Guid expectedVersion)
-    {
-        var form = BuildForm(hash, slug: null);
-        form.Add(new StringContent(expectedVersion.ToString()), "expectedPreviousVersionId");
-        return form;
-    }
-
-    private static MultipartFormDataContent CoverHashForm(string hash, string coverHash) => new()
-    {
-        { new StringContent(hash), "hash" },
-        { new StringContent("rendered"), "slug" },
-        { new StringContent("Rendered"), "title" },
-        { new StringContent("/belt/balancer"), "tags" },
-        { new StringContent("item"), "version.icons[0].type" },
-        { new StringContent("spidertron"), "version.icons[0].name" },
-        { new StringContent(coverHash), "cover.hash" },
-    };
+    private static MultipartFormDataContent VersionForm(string hash, Guid expectedVersion) =>
+        BuildForm(hash, slug: null).With("expectedPreviousVersionId", expectedVersion.ToString());
 }

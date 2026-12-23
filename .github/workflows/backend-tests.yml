@@ -3,6 +3,9 @@ name: backend-tests
 on:
   push:
     branches: [main]
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend-tests.yml"
   pull_request:
     paths:
       - "backend/**"
@@ -29,6 +32,12 @@ jobs:
         with:
           # not the newest SDK on the runner: its C# version breaks EF Core 6 queries
           global-json-file: backend/global.json
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('backend/**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
 
       - name: Test
         # includes the tests that start PostgreSQL and Azurite containers

@@ -1,14 +1,9 @@
 using AspNet.Security.OAuth.GitHub;
-using DotNet.Testcontainers.Builders;
-using DotNet.Testcontainers.Configurations;
-using DotNet.Testcontainers.Containers;
 using Duende.IdentityServer.Configuration;
-using FactorioTech.Core.Data;
 using FactorioTech.Tests.Helpers;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using System.Net;
@@ -31,8 +26,8 @@ public class IdentityFixture : IAsyncLifetime
 {
     private readonly string keyPath = Path.Combine(Path.GetTempPath(), $"identity-keys-{Guid.NewGuid()}");
     private readonly FakeHttpMessageHandler gitHub = new();
+    private readonly TestDatabase database = new();
 
-    private PostgreSqlTestcontainer postgres = null!;
     private WebApplicationFactory<FactorioTech.Identity.Program> factory = null!;
 
     public (int Id, string Login, string Name, string Email) GitHubUser { get; set; }
@@ -40,20 +35,8 @@ public class IdentityFixture : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        postgres = new TestcontainersBuilder<PostgreSqlTestcontainer>()
-            .WithDatabase(new PostgreSqlTestcontainerConfiguration("postgres:latest")
-            {
-                Database = "postgres",
-                Username = "postgres",
-                Password = "postgres",
-            }).Build();
-
-        await postgres.StartAsync();
-
-        await using (var dbContext = AppDbContextFactory.CreateDbContext(postgres.ConnectionString))
-        {
-            await dbContext.Database.MigrateAsync();
-        }
+        await database.InitializeAsync();
+        var connectionString = await database.Create();
 
         gitHub.Respond = request => new HttpResponseMessage(HttpStatusCode.OK)
         {
@@ -71,7 +54,7 @@ public class IdentityFixture : IAsyncLifetime
             builder.UseEnvironment("Test");
             builder.ConfigureAppConfiguration(config => config.AddInMemoryCollection(new Dictionary<string, string>
             {
-                ["ConnectionStrings:Postgres"] = postgres.ConnectionString,
+                ["ConnectionStrings:Postgres"] = connectionString,
                 ["OAuthProviders:GitHub:ClientId"] = "test",
                 ["OAuthProviders:GitHub:ClientSecret"] = "test",
                 ["OAuthProviders:Discord:ClientId"] = "test",
@@ -89,7 +72,7 @@ public class IdentityFixture : IAsyncLifetime
     public async Task DisposeAsync()
     {
         await factory.DisposeAsync();
-        await postgres.DisposeAsync();
+        await database.DisposeAsync();
         if (Directory.Exists(keyPath))
             Directory.Delete(keyPath, true);
     }

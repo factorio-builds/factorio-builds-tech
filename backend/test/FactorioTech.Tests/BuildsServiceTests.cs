@@ -1,48 +1,29 @@
-using DotNet.Testcontainers.Builders;
-using DotNet.Testcontainers.Configurations;
-using DotNet.Testcontainers.Containers;
 using FactorioTech.Core.Data;
 using FactorioTech.Core.Domain;
 using FactorioTech.Core.Services;
 using FactorioTech.Tests.Helpers;
 using FluentAssertions;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
 namespace FactorioTech.Tests;
 
-public class BuildsServiceTests : IAsyncLifetime
+public class BuildsServiceTests : IClassFixture<TestDatabase>, IAsyncLifetime
 {
+    private readonly TestDatabase database;
+
     private AppDbContext dbContext = null!;
-    private PostgreSqlTestcontainer postgresContainer = null!;
     private BuildService service = null!;
+
+    public BuildsServiceTests(TestDatabase database) => this.database = database;
 
     public async Task InitializeAsync()
     {
-        postgresContainer = new TestcontainersBuilder<PostgreSqlTestcontainer>()
-            .WithDatabase(new PostgreSqlTestcontainerConfiguration("postgres:latest")
-            {
-                Database = "postgres",
-                Username = "postgres",
-                Password = "postgres",
-            }).Build();
-
-        await postgresContainer.StartAsync();
-
-        dbContext = AppDbContextFactory.CreateDbContext(postgresContainer.ConnectionString);
-        await dbContext.Database.MigrateAsync();
-
+        dbContext = AppDbContextFactory.CreateDbContext(await database.Create());
         service = new BuildService(new NullLogger<BuildService>(), dbContext, TestUtils.Tags.Value);
     }
 
-    public async Task DisposeAsync()
-    {
-        await dbContext.DisposeAsync();
-        await postgresContainer.StopAsync();
-        await postgresContainer.CleanUpAsync();
-        await postgresContainer.DisposeAsync();
-    }
+    public async Task DisposeAsync() => await dbContext.DisposeAsync();
 
     [Fact]
     [Trait("Type", "Slow")]
