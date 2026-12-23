@@ -44,16 +44,15 @@ export async function verifyCookie<T>(
   const dot = signed.indexOf(".")
   if (dot <= 0 || dot === signed.length - 1) return null
   const body = signed.slice(0, dot)
-  const sig = b64urlDecode(signed.slice(dot + 1))
   const key = await importKey(secret)
-  const ok = await crypto.subtle.verify(
-    "HMAC",
-    key,
-    sig,
-    encoder.encode(body)
-  )
-  if (!ok) return null
   try {
+    const ok = await crypto.subtle.verify(
+      "HMAC",
+      key,
+      b64urlDecode(signed.slice(dot + 1)),
+      encoder.encode(body)
+    )
+    if (!ok) return null
     return JSON.parse(decoder.decode(b64urlDecode(body))) as T
   } catch {
     return null

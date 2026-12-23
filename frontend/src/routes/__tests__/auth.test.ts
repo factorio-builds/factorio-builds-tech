@@ -1,13 +1,18 @@
 // @vitest-environment node
 import { http, HttpResponse } from "msw"
 import { server } from "../../test/server"
-import { publicRuntimeConfig, serverRuntimeConfig } from "../../utils/config"
+import { publicRuntimeConfig } from "../../utils/config"
+import { serverRuntimeConfig } from "../../utils/server-config"
 import { signCookie } from "../../utils/signed-cookie"
 import { Route } from "../api/auth.$"
 
 const issuer = publicRuntimeConfig.identityUrl
 
-function call(action: string, cookies: Record<string, string> = {}) {
+function call(
+  action: string,
+  cookies: Record<string, string> = {},
+  origin = publicRuntimeConfig.webUrl
+) {
   const [name] = action.split("?")
   const { GET } = (
     Route.options as unknown as {
@@ -24,7 +29,7 @@ function call(action: string, cookies: Record<string, string> = {}) {
 
   return GET({
     params: { _splat: name },
-    request: new Request(`${publicRuntimeConfig.webUrl}/api/auth/${action}`, {
+    request: new Request(`${origin}/api/auth/${action}`, {
       headers: {
         cookie: Object.entries(cookies)
           .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
@@ -97,6 +102,8 @@ describe("login", () => {
       client_id: serverRuntimeConfig.clientId,
       response_type: "code",
       redirect_uri: `${publicRuntimeConfig.webUrl}/api/auth/callback`,
+      // the scopes that the identity server knows, it rejects others
+      scope: "openid profile email offline_access",
       code_challenge: expect.any(String),
       code_challenge_method: "S256",
       state: expect.any(String),
@@ -152,6 +159,40 @@ describe("callback", () => {
       user: { sub: "1", username: "alice" },
       accessToken: "access",
     })
+  })
+
+  it("works behind a proxy that terminates TLS", async () => {
+    const { webUrl } = publicRuntimeConfig
+    publicRuntimeConfig.webUrl = "https://builds.test"
+    try {
+      let redirectUri: string | null = null
+      server.use(
+        http.post(`${issuer}/connect/token`, async ({ request }) => {
+          redirectUri = new URLSearchParams(await request.text()).get(
+            "redirect_uri"
+          )
+          return HttpResponse.json({
+            access_token: "access",
+            token_type: "Bearer",
+            id_token: idToken(),
+          })
+        })
+      )
+      const { tx, state } = await login()
+
+      const response = await call(
+        `callback?code=abc&state=${state}`,
+        { auth_tx: tx },
+        "http://web:3000"
+      )
+
+      expect(redirectUri).toBe("https://builds.test/api/auth/callback")
+      expect(setCookies(response).factorio_session.attributes).toContain(
+        "Secure"
+      )
+    } finally {
+      publicRuntimeConfig.webUrl = webUrl
+    }
   })
 
   it("rejects another state", async () => {
