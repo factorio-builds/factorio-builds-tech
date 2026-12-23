@@ -75,4 +75,6 @@ if needs_build; then
 fi
 
 echo ">>> fbsr: starting bot (Web API on :${WEBAPI_PORT})"
-exec java -cp "${FBSR_HOME}/classes:${FBSR_HOME}/lib/*" com.demod.fbsr.FBSRMain bot-run "${PROFILE}"
+# bot-run stops when it reads anything from stdin, including the end of file that
+# a container without a terminal gives it. This stdin stays open and silent.
+exec java -cp "${FBSR_HOME}/classes:${FBSR_HOME}/lib/*" com.demod.fbsr.FBSRMain bot-run "${PROFILE}" < <(exec sleep infinity)
