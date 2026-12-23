@@ -186,6 +186,10 @@ Add new business logic to a service. Controllers should not contain logic beyond
 - Tag tests with `[Trait("Type", "Fast")]` for in-memory unit tests and `[Trait("Type", "Slow")]` for integration tests that spin up Postgres via Testcontainers. Run subsets via `dotnet test --filter Type=Fast` or `Type=Slow`.
 - Slow integration tests use `IAsyncLifetime` to start a real `postgres:latest` container and run migrations against it — do **not** mock `AppDbContext`.
 - Test data construction goes through fluent builders in `test/Helpers/` (`BuildBuilder`, `PayloadBuilder`, `UserBuilder`). Add to these builders rather than inlining test fixtures.
+- API tests send real requests to the app from `ApiFixture`, never call a controller or service of the API directly. Only what we don't run ourselves is faked: the renderer, GitHub and Discord.
+- For each endpoint, test: the successful request; 401 without a login; 403 with the wrong user or role, and that nothing changed; 404; invalid input; and that lists leave out what doesn't match.
+- Edge cases of the business logic belong in tests of the service, not of the endpoint.
+- Wrap the assertion of a known bug in `KnownBug.ShouldStillFail(cause, assertion)`. Assert the correct behaviour. The test fails once the bug is fixed; then remove the wrapper. Use `Skip` only if running the test would break others.
 
 ## When adding a new feature, follow this order
 
@@ -196,4 +200,4 @@ Add new business logic to a service. Controllers should not contain logic beyond
 5. Request model in `Api/ViewModels/Requests`, view model + links in `Api/ViewModels`.
 6. Mapper extension in `Api/Services/ViewModelMapper.cs` and links in `Api/Services/LinkBuilder.cs`.
 7. Controller action in `Api/Controllers` — `[Authorize]` as needed, full XML docs, `ProducesResponseType` for every status, `switch` on the service result.
-8. Slow integration test under `test/FactorioTech.Tests` using a builder.
+8. Slow integration tests under `test/FactorioTech.Tests`, covering the cases listed under Testing.
