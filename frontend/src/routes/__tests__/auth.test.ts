@@ -89,6 +89,20 @@ beforeEach(() => {
 })
 
 describe("login", () => {
+  // Must run first, since a successful discovery is cached.
+  it("works once the identity server is up", async () => {
+    server.use(
+      http.get(
+        `${issuer}/.well-known/openid-configuration`,
+        () => new HttpResponse(null, { status: 503 }),
+        { once: true }
+      )
+    )
+
+    await expect(call("login")).rejects.toThrow()
+    expect((await call("login")).status).toBe(302)
+  })
+
   it("redirects to the identity server with PKCE and a state", async () => {
     const response = await call("login")
 

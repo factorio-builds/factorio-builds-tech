@@ -38,12 +38,18 @@ let configPromise: Promise<client.Configuration> | undefined
 
 function getOidcConfig(): Promise<client.Configuration> {
   if (!configPromise) {
-    configPromise = client.discovery(
-      new URL(publicRuntimeConfig.identityUrl),
-      serverRuntimeConfig.clientId,
-      undefined,
-      client.ClientSecretPost(serverRuntimeConfig.clientSecret)
-    )
+    configPromise = client
+      .discovery(
+        new URL(publicRuntimeConfig.identityUrl),
+        serverRuntimeConfig.clientId,
+        undefined,
+        client.ClientSecretPost(serverRuntimeConfig.clientSecret)
+      )
+      .catch((err) => {
+        // don't cache the failure, the identity server may just be starting
+        configPromise = undefined
+        throw err
+      })
   }
   return configPromise
 }
