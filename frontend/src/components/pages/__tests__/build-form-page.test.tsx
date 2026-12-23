@@ -9,7 +9,6 @@ import {
   fullBuild,
   loggedIn,
 } from "../../../test/fixtures"
-import { knownBug } from "../../../test/knownBug"
 import { renderWithProviders } from "../../../test/renderWithProviders"
 import { api, server, servePayload } from "../../../test/server"
 import { stubImage } from "../../../test/stubImage"
@@ -206,13 +205,7 @@ describe("creating a build", () => {
 
     await user.clear(screen.getByLabelText(/^Title/))
 
-    await knownBug(
-      "every change validates twice, the second time with the old value",
-      () =>
-        waitFor(() => expect(button("Save build")).toBeDisabled(), {
-          timeout: 250,
-        })
-    )
+    await waitFor(() => expect(button("Save build")).toBeDisabled())
   })
 
   it("waits for the render", async () => {
