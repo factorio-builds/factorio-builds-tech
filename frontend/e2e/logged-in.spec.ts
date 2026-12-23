@@ -73,14 +73,12 @@ test("a Factorio 2.x blueprint can be published", async ({ page }) => {
   await page.getByRole("button", { name: "Continue" }).click()
 
   await expect(page.getByLabel("Title")).toHaveValue(title)
-  // there's no renderer in CI, so the default cover isn't available
-  await page.getByText("pick cover image").click()
-  await page.getByText("Upload a custom image").click()
-  await page
-    .locator('input[type="file"]')
-    .setInputFiles("public/apple-touch-icon.png")
+  // enabled once the blueprint is rendered, which is the default cover
   await page.getByRole("button", { name: "Save build" }).click()
 
   await expect(page).toHaveURL(new RegExp(`/${username}/e2e-belt-`))
   await expect(page.getByRole("heading", { name: title })).toBeVisible()
+  await expect(
+    page.locator('img[src*="/images/covers/"]').first()
+  ).toHaveJSProperty("complete", true)
 })
