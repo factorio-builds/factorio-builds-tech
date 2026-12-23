@@ -32,7 +32,7 @@ function buildUrl(path: string, params?: Record<string, unknown>): string {
   const url = path.startsWith("http") ? path : `${base}${path}`
   if (!params) return url
   const search = qs.stringify(params, {
-    arrayFormat: "brackets",
+    arrayFormat: "repeat",
     skipNulls: true,
   })
   return search ? `${url}?${search}` : url
