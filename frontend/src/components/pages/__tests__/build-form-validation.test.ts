@@ -1,6 +1,5 @@
 // @vitest-environment node
 import { fullBuild } from "../../../test/fixtures"
-import { knownBug } from "../../../test/knownBug"
 import { createInitialValues } from "../BuildFormPage/build-form-page.helpers"
 import { validationSchema } from "../BuildFormPage/validation"
 
@@ -71,10 +70,7 @@ describe("build form validation", () => {
   })
 
   it("rejects a slug with spaces", async () => {
-    await knownBug(
-      "the pattern is not anchored, so one valid character is enough",
-      async () => expect(await errors({ slug: "solar field!" })).toHaveLength(1)
-    )
+    expect(await errors({ slug: "solar field!" })).toHaveLength(1)
   })
 })
 

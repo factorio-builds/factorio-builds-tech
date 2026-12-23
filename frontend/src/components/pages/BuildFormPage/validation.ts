@@ -20,7 +20,7 @@ export const validation = {
     .max(100, "Too Long!")
     .required("A slug is required")
     .matches(
-      /[a-zA-Z0-9_-]+/,
+      /^[a-zA-Z0-9_-]+$/,
       "A slug can only contain alphanumerical characters, plus _ and -"
     )
     .not(
