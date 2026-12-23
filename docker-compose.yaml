@@ -44,6 +44,11 @@ services:
       WEB_URL: "https://local.factorio.tech"
       API_URL: "https://api.local.factorio.tech"
       IDENTITY_URL: "https://identity.local.factorio.tech"
+      CDN_URL: "https://api.local.factorio.tech/assets"
+      # development only, matches the defaults in OAuthClientConfig.cs
+      CLIENT_ID: "frontend"
+      CLIENT_SECRET: "511536EF-F270-4058-80CA-1C89C192F69A"
+      COOKIE_SECRET: "dev-cookie-secret-change-me-in-prod"
       NODE_TLS_REJECT_UNAUTHORIZED: 0
     labels:
       - "traefik.enable=true"
@@ -114,14 +119,14 @@ services:
       - fbsr
 
   fbsr:
+    # the bundled WebP encoder has no arm64 Linux build
+    platform: linux/amd64
     build:
       context: fbsr
     ports:
       - "8080:8080"
     environment:
       FACTORIO_INSTALL: /mnt/factorio
-      MODPORTAL_USERNAME: ${MODPORTAL_USERNAME:-}
-      MODPORTAL_PASSWORD: ${MODPORTAL_PASSWORD:-}
     volumes:
       # Factorio install — RW because FBSR shells out to the binary to dump
       # data.raw on first build (writes under script-output/).
