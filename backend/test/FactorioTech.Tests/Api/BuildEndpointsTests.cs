@@ -449,11 +449,25 @@ public class BuildEndpointsTests
         var build = await client.GetAsync(url).ShouldReturn(HttpStatusCode.OK);
 
         var count = build.GetProperty("_links").GetProperty("followers").GetProperty("count").GetInt32();
-        await KnownBug.ShouldStillFail("nothing updates FollowerCount, so it is always 0", () =>
-        {
-            count.Should().Be(1);
-            return Task.CompletedTask;
-        });
+        count.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task FollowerCount_ShouldOnlyCountEachUserOnce()
+    {
+        var (client, user) = await api.CreateUser();
+        await client.CreateBuild();
+        var (fan, _) = await api.CreateUser();
+        var url = $"/builds/{user.UserName}/my-build";
+        await client.PutAsync($"{url}/followers", null).ShouldReturn(HttpStatusCode.NoContent);
+        await client.PutAsync($"{url}/followers", null).ShouldReturn(HttpStatusCode.NoContent);
+        await fan.PutAsync($"{url}/followers", null).ShouldReturn(HttpStatusCode.NoContent);
+        await fan.DeleteAsync($"{url}/followers").ShouldReturn(HttpStatusCode.NoContent);
+        await fan.DeleteAsync($"{url}/followers").ShouldReturn(HttpStatusCode.NoContent);
+
+        var build = await client.GetAsync(url).ShouldReturn(HttpStatusCode.OK);
+
+        build.GetProperty("_links").GetProperty("followers").GetProperty("count").GetInt32().Should().Be(1);
     }
 
     [Fact]
@@ -468,12 +482,8 @@ public class BuildEndpointsTests
         var descending = await Slugs(client, $"{url}&sort_direction=desc");
         var ascending = await Slugs(client, $"{url}&sort_direction=asc");
 
-        await KnownBug.ShouldStillFail("nothing updates FollowerCount, so it is always 0", () =>
-        {
-            descending.Should().Equal("popular", "unknown");
-            ascending.Should().Equal("unknown", "popular");
-            return Task.CompletedTask;
-        });
+        descending.Should().Equal("popular", "unknown");
+        ascending.Should().Equal("unknown", "popular");
     }
 
     [Fact]
