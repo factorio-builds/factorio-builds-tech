@@ -9,34 +9,24 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
 import { Route as AboutRouteImport } from './routes/about'
-import { Route as UserBuildsRouteImport } from './routes/$user/builds'
-import { Route as BuildCreateRouteImport } from './routes/build/create'
+import { Route as IndexRouteImport } from './routes/index'
 import { Route as UserIndexRouteImport } from './routes/user/index'
 import { Route as UserIdRouteImport } from './routes/user/$id'
+import { Route as BuildCreateRouteImport } from './routes/build/create'
+import { Route as UserBuildsRouteImport } from './routes/$user/builds'
 import { Route as UserSlugIndexRouteImport } from './routes/$user/$slug/index'
-import { Route as UserSlugEditRouteImport } from './routes/$user/$slug/edit'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth.$'
+import { Route as UserSlugEditRouteImport } from './routes/$user/$slug/edit'
 
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const AboutRoute = AboutRouteImport.update({
   id: '/about',
   path: '/about',
   getParentRoute: () => rootRouteImport,
 } as any)
-const UserBuildsRoute = UserBuildsRouteImport.update({
-  id: '/$user/builds',
-  path: '/$user/builds',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const BuildCreateRoute = BuildCreateRouteImport.update({
-  id: '/build/create',
-  path: '/build/create',
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const UserIndexRoute = UserIndexRouteImport.update({
@@ -49,19 +39,29 @@ const UserIdRoute = UserIdRouteImport.update({
   path: '/user/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BuildCreateRoute = BuildCreateRouteImport.update({
+  id: '/build/create',
+  path: '/build/create',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UserBuildsRoute = UserBuildsRouteImport.update({
+  id: '/$user/builds',
+  path: '/$user/builds',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const UserSlugIndexRoute = UserSlugIndexRouteImport.update({
   id: '/$user/$slug/',
   path: '/$user/$slug/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const UserSlugEditRoute = UserSlugEditRouteImport.update({
-  id: '/$user/$slug/edit',
-  path: '/$user/$slug/edit',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UserSlugEditRoute = UserSlugEditRouteImport.update({
+  id: '/$user/$slug/edit',
+  path: '/$user/$slug/edit',
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -149,13 +149,6 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/about': {
       id: '/about'
       path: '/about'
@@ -163,18 +156,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AboutRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/$user/builds': {
-      id: '/$user/builds'
-      path: '/$user/builds'
-      fullPath: '/$user/builds'
-      preLoaderRoute: typeof UserBuildsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/build/create': {
-      id: '/build/create'
-      path: '/build/create'
-      fullPath: '/build/create'
-      preLoaderRoute: typeof BuildCreateRouteImport
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/user/': {
@@ -191,6 +177,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof UserIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/build/create': {
+      id: '/build/create'
+      path: '/build/create'
+      fullPath: '/build/create'
+      preLoaderRoute: typeof BuildCreateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/$user/builds': {
+      id: '/$user/builds'
+      path: '/$user/builds'
+      fullPath: '/$user/builds'
+      preLoaderRoute: typeof UserBuildsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/$user/$slug/': {
       id: '/$user/$slug/'
       path: '/$user/$slug'
@@ -198,18 +198,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof UserSlugIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/$user/$slug/edit': {
-      id: '/$user/$slug/edit'
-      path: '/$user/$slug/edit'
-      fullPath: '/$user/$slug/edit'
-      preLoaderRoute: typeof UserSlugEditRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/api/auth/$'
       fullPath: '/api/auth/$'
       preLoaderRoute: typeof ApiAuthSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/$user/$slug/edit': {
+      id: '/$user/$slug/edit'
+      path: '/$user/$slug/edit'
+      fullPath: '/$user/$slug/edit'
+      preLoaderRoute: typeof UserSlugEditRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
