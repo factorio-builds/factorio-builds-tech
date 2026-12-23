@@ -140,19 +140,22 @@ const Step1: React.FC<IStep1Props> = (props) => {
       ? stepState.json.blueprint_book
       : stepState.json.blueprint
 
-    props.formikProps.setFieldValue("isBook", stepState.isBook)
-    props.formikProps.setFieldValue("title", bp.label)
-    // TODO: set validity/availability of slug
-    props.formikProps.setFieldValue("slug", data.extracted_slug.slug)
-    props.formikProps.setFieldValue("description", bp.description || "")
-    props.formikProps.setFieldValue("hash", data.payload.hash)
-    props.formikProps.setFieldValue("tags", stepState.tags)
-    props.formikProps.setFieldValue("version.icons", data.payload.icons)
-
-    if (!stepState.isBook) {
-      props.formikProps.setFieldValue("cover.type", "hash")
-      props.formikProps.setFieldValue("cover.hash", data.payload.hash)
-    }
+    const { values, setValues } = props.formikProps
+    // in one call: each setFieldValue would validate against outdated values
+    setValues({
+      ...values,
+      isBook: stepState.isBook,
+      title: bp.label,
+      // TODO: set validity/availability of slug
+      slug: data.extracted_slug.slug,
+      description: bp.description || "",
+      hash: data.payload.hash,
+      tags: stepState.tags,
+      version: { ...values.version, icons: data.payload.icons },
+      cover: stepState.isBook
+        ? values.cover
+        : { ...values.cover, type: "hash", hash: data.payload.hash },
+    })
 
     props.goToNextStep(data.payload)
   }
