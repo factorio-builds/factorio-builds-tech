@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router"
 import * as client from "openid-client"
-import { publicRuntimeConfig, serverRuntimeConfig } from "../../utils/config"
+import { publicRuntimeConfig } from "../../utils/config"
+import { serverRuntimeConfig } from "../../utils/server-config"
 import { signCookie, verifyCookie } from "../../utils/signed-cookie"
 
 // OIDC auth flow against IdentityServer. Four actions under /api/auth/$:
