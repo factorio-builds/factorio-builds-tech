@@ -199,6 +199,13 @@ jobs:
         run: |
           docker compose -f docker-compose.yaml -f docker-compose.ci.yaml up -d
 
+      - name: Show what uses the ports of the proxy
+        # Starting the stack sometimes fails with "address already in use".
+        if: failure()
+        run: |
+          sudo ss -tanp '( sport = :80 or sport = :443 )'
+          sysctl net.ipv4.ip_local_port_range
+
       - name: Wait for API to be seeded
         # Poll the test fixture's own endpoint — a 200 here proves both that
         # the API is up AND that DevDataSeeder ran successfully. A bare /builds
