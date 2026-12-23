@@ -142,6 +142,7 @@ export function fullBuild(
       registered_at: "2020-01-01T00:00:00Z",
     },
     latest_version: {
+      id: "id-of-version",
       hash: payload.hash,
       type: payload.type,
       created_at: "2021-01-01T12:00:00Z",
