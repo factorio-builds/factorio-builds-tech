@@ -303,7 +303,8 @@ public partial class BuildService
 
         await dbContext.SaveChangesAsync();
 
-        cover?.Assign(build.BuildId, existingCover);
+        if (cover != null)
+            await cover.Assign(build.BuildId, existingCover);
 
         return new EditResult.Success(build);
     }
