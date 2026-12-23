@@ -8,6 +8,7 @@ using FactorioTech.Tests.Helpers;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
 using Xunit;
 
 namespace FactorioTech.Tests;
@@ -247,5 +248,63 @@ public class BuildsServiceTests : IAsyncLifetime
         build.Description.Should().Be("different description");
         build.UpdatedAt.ToDateTimeUtc().Should().BeAfter(existing.UpdatedAt.ToDateTimeUtc());
         build.Tags!.Should().BeEquivalentTo("/belt/balancer", "/state/mid game", "/production/smelting");
+    }
+
+    [Theory]
+    [Trait("Type", "Slow")]
+    [InlineData("simple", 1)]
+    [InlineData("simp", 1)]
+    [InlineData("(simple)", 1)]
+    [InlineData("simple\\ & !", 1)]
+    [InlineData("nothing", 0)]
+    [InlineData("(", 0)]
+    [InlineData("'\\:*", 0)]
+    public async Task GetBuilds_ShouldAcceptAnySearchTerm(string search, int expectedCount)
+    {
+        await new BuildBuilder()
+            .WithPayload(b => b.WithEncoded(TestData.SimpleBlueprintEncoded).WithRandomHash())
+            .WithOwner()
+            .Save(dbContext);
+
+        var (builds, _, _) = await service.GetBuilds(
+            (1, 100),
+            (BuildService.SortField.Created, BuildService.SortDirection.Asc),
+            Array.Empty<string>(),
+            search, null, null);
+
+        builds.Should().HaveCount(expectedCount);
+    }
+
+    [Fact]
+    [Trait("Type", "Slow")]
+    public async Task CreateOrAddVersion_ShouldReplaceThePreviousCover_WhenAddingAVersion()
+    {
+        var owner = await new UserBuilder().Save(dbContext);
+        var existing = await new BuildBuilder()
+            .WithPayload(b => b.WithEncoded(TestData.SimpleBlueprintEncoded).WithRandomHash())
+            .WithOwner(owner)
+            .Save(dbContext);
+
+        async Task<ITempCoverHandle> AddVersion(Guid? expectedVersionId, string imageId)
+        {
+            var payload = await new PayloadBuilder()
+                .WithEncoded(TestData.SimpleBlueprintEncoded).WithRandomHash().Save(dbContext);
+            var cover = Substitute.For<ITempCoverHandle>();
+            cover.Meta.Returns(new ImageMeta(imageId, 1, 1, 1));
+
+            var result = await service.CreateOrAddVersion(new BuildService.CreateRequest(
+                owner.UserName, existing.Slug, "title", null, new[] { "/belt/balancer" },
+                (payload.Hash, null, null, Enumerable.Empty<GameIcon>()),
+                expectedVersionId), cover, owner.ToClaimsPrincipal());
+
+            result.Should().BeOfType<BuildService.CreateResult.Success>();
+            existing = ((BuildService.CreateResult.Success)result).Build;
+            return cover;
+        }
+
+        await AddVersion(existing.LatestVersionId, "first");
+        var second = await AddVersion(existing.LatestVersionId, "second");
+
+        await second.Received(1).Assign(existing.BuildId, Arg.Is<ImageMeta?>(m => m!.ImageId == "first"));
     }
 }

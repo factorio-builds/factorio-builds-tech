@@ -2,6 +2,8 @@ using FactorioTech.Core;
 using FactorioTech.Core.Services;
 using FactorioTech.Tests.Helpers;
 using FluentAssertions;
+using ICSharpCode.SharpZipLib.Zip.Compression.Streams;
+using System.Text;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -156,5 +158,30 @@ public class BlueprintConverterTests
             decoded.Index.Should().BeNull();
             decoded.Entity.Label.Should().Be(blueprint.Entity.Label);
         }
+    }
+
+    [Fact]
+    [Trait("Type", "Fast")]
+    public async Task DecompressionIsLimited()
+    {
+        await using var limited = new LimitedReadStream(new MemoryStream(new byte[100]), 99);
+
+        await limited.Invoking(s => s.CopyToAsync(Stream.Null)).Should().ThrowAsync<InvalidDataException>();
+    }
+
+    [Fact]
+    [Trait("Type", "Fast")]
+    public async Task InvalidJsonIsTruncatedInTheErrorMessage()
+    {
+        await using var compressed = new MemoryStream();
+        await using (var compresser = new DeflaterOutputStream(compressed))
+        {
+            await compresser.WriteAsync(Encoding.UTF8.GetBytes(new string('x', 100_000)));
+        }
+
+        var encoded = "0" + Convert.ToBase64String(compressed.ToArray());
+
+        (await new BlueprintConverter().Invoking(c => c.Decode(encoded)).Should().ThrowAsync<Exception>())
+            .Which.Message.Length.Should().BeLessThan(2000);
     }
 }
