@@ -1,7 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react"
 import { http, HttpResponse } from "msw"
 import { thinBuild } from "../../../test/fixtures"
-import { knownBug } from "../../../test/knownBug"
 import { renderWithProviders } from "../../../test/renderWithProviders"
 import { api, server } from "../../../test/server"
 import { stubImage } from "../../../test/stubImage"
@@ -102,11 +101,7 @@ describe("BuildCardList", () => {
 
     await user.click(screen.getByText("Build b"))
 
-    await knownBug(
-      "the closed sort dropdown counts as an open overlay, and swallows clicks",
-      () =>
-        waitFor(() => expect(currentUrl()).toBe("/alice/b"), { timeout: 250 })
-    )
+    await waitFor(() => expect(currentUrl()).toBe("/alice/b"))
   })
 })
 
