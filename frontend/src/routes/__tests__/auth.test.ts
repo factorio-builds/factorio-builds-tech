@@ -123,6 +123,20 @@ describe("login", () => {
     })
     expect(setCookies(response).auth_tx.attributes).toContain("HttpOnly")
   })
+
+  it.each([
+    ["https://builds.test", true],
+    ["http://localhost:3000", false],
+  ])("sets cookies for %s with Secure: %s", async (url, isSecure) => {
+    const { webUrl } = publicRuntimeConfig
+    publicRuntimeConfig.webUrl = url
+    try {
+      const { attributes } = setCookies(await call("login")).auth_tx
+      expect(attributes.includes("Secure")).toBe(isSecure)
+    } finally {
+      publicRuntimeConfig.webUrl = webUrl
+    }
+  })
 })
 
 describe("callback", () => {

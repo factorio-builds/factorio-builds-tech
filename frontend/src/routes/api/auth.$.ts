@@ -75,6 +75,7 @@ function setCookieHeader(name: string, value: string, maxAgeSeconds: number): st
     "HttpOnly",
     "SameSite=Lax",
     `Max-Age=${maxAgeSeconds}`,
+    ...(publicRuntimeConfig.webUrl.startsWith("https:") ? ["Secure"] : []),
   ].join("; ")
 }
 
