@@ -8,13 +8,9 @@ The image builds upstream FBSR at container build time and runs `bot-run` with t
 
 The first time the `fbsr-data` volume is empty, the container builds a profile from scratch. This requires:
 
-1. **A Factorio install** mounted into the container (the same `.local/volumes/factorio` mount the project has always used, but it must be **read-write** now because FBSR shells out to the Factorio binary to dump `data.raw`).
-2. **Mod portal credentials**, used to download `space-age`, `quality`, and `elevated-rails`. Set:
-    ```
-    MODPORTAL_USERNAME=<your factorio.com username>
-    MODPORTAL_PASSWORD=<your factorio.com password>
-    ```
-    These flow in through `docker-compose.yaml` env vars (or `.local/secrets`).
+- **A Factorio install** mounted into the container (the same `.local/volumes/factorio` mount the project has always used, but it must be **read-write** now because FBSR shells out to the Factorio binary to dump `data.raw`).
+
+Mod portal credentials are not needed: the vanilla profile (base game and Space Age) only uses files from the install.
 
 After the first build, the resulting `profiles/`, `build/`, and `assets/` directories live in the `fbsr-data` named volume and subsequent boots skip straight to `bot-run`.
 
@@ -23,8 +19,6 @@ After the first build, the resulting `profiles/`, `build/`, and `assets/` direct
 | Var | Default | Purpose |
 |---|---|---|
 | `FACTORIO_INSTALL` | _(required on first run)_ | Path to Factorio install (typically `/mnt/factorio`) |
-| `MODPORTAL_USERNAME` | _(required on first run)_ | Factorio mod portal username |
-| `MODPORTAL_PASSWORD` | _(required on first run)_ | Factorio mod portal password |
 | `FBSR_PROFILE` | `vanilla` | Profile name; must exist or be `vanilla` (auto-created) |
 | `FBSR_WEBAPI_PORT` | `8080` | Web API bind port |
 | `FBSR_BUILD_HEAP` | `12g` | `-Xmx` value for the one-time asset build |
