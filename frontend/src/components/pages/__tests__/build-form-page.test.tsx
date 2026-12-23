@@ -73,10 +73,8 @@ async function openForm(encoded = single, payload?: IFullPayload) {
   return page
 }
 
-// Until the bug in "can be saved without a change" is fixed, saving needs one.
 async function openSavableForm() {
   const page = await openForm()
-  await page.user.type(screen.getByLabelText(/^Title/), "!")
   await waitFor(() => expect(button("Save build")).toBeEnabled())
   return page
 }
@@ -191,11 +189,7 @@ describe("creating a build", () => {
   it("can be saved without a change", async () => {
     await openForm()
 
-    await knownBug("the form keeps the errors from before it was filled", () =>
-      waitFor(() => expect(button("Save build")).toBeEnabled(), {
-        timeout: 250,
-      })
-    )
+    await waitFor(() => expect(button("Save build")).toBeEnabled())
   })
 
   it("cannot be saved without a title", async () => {
@@ -233,6 +227,16 @@ describe("creating a build", () => {
 
     act(() => instances.forEach((image) => image.settle("load")))
     await waitFor(() => expect(button("Save build")).toBeEnabled())
+  })
+
+  it("asks for another cover when the render fails", async () => {
+    stubImage({ outcome: "error" })
+    await openForm()
+
+    expect(
+      await screen.findByText(/couldn't be rendered. Pick a custom cover/)
+    ).toBeInTheDocument()
+    expect(button("Save build")).toBeDisabled()
   })
 
   it("shows an error when saving fails, and stays on the page", async () => {
