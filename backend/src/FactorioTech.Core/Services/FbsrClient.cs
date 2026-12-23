@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using System.Diagnostics;
-using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Options;
 
@@ -35,10 +36,11 @@ public partial class FbsrClient
         logger.LogInformation("Fetching rendering from FBSR at {FbsrUrl}", uri);
 
         var sw = Stopwatch.StartNew();
-        var response = await httpClient.PostAsJsonAsync(uri, new RenderRequest
-        {
-            Blueprint = blueprint,
-        });
+
+        // PostAsJsonAsync would send a chunked request, which FBSR's server reads as an empty body
+        var body = JsonSerializer.Serialize(new RenderRequest { Blueprint = blueprint });
+        using var content = new StringContent(body, Encoding.UTF8, "application/json");
+        var response = await httpClient.PostAsync(uri, content);
 
         if (!response.IsSuccessStatusCode)
         {

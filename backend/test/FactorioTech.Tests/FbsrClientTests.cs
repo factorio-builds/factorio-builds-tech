@@ -21,6 +21,7 @@ public class FbsrClientTests
         private readonly HttpContent content;
         public HttpRequestMessage? Request { get; private set; }
         public string? Body { get; private set; }
+        public long? ContentLength { get; private set; }
 
         public StubHandler(string mediaType, byte[] body)
         {
@@ -32,7 +33,9 @@ public class FbsrClientTests
             HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Request = request;
-            Body = await request.Content!.ReadAsStringAsync(cancellationToken);
+            // read before the body, since buffering it sets the length
+            ContentLength = request.Content!.Headers.ContentLength;
+            Body = await request.Content.ReadAsStringAsync(cancellationToken);
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
         }
     }
@@ -53,7 +56,10 @@ public class FbsrClientTests
         handler.Request!.Method.Should().Be(HttpMethod.Post);
         handler.Request.RequestUri.Should().Be(new Uri("http://fbsr:8080/blueprint"));
 
-        var body = JsonDocument.Parse(handler.Body!).RootElement;
+        // the renderer's HTTP server doesn't support chunked requests
+        handler.ContentLength.Should().Be(handler.Body!.Length);
+
+        var body = JsonDocument.Parse(handler.Body).RootElement;
         body.GetProperty("blueprint").GetString().Should().Be("0abc");
         body.GetProperty("return-single-image").GetBoolean().Should().BeTrue();
     }
