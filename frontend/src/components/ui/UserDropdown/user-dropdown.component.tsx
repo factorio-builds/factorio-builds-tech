@@ -1,7 +1,6 @@
 import { useMemo } from "react"
 import { useRouter } from "../../../lib/router"
 import { Media } from "../../../design/styles/media"
-import { useAppDispatch } from "../../../redux/store"
 import { IStoreUser } from "../../../types/models"
 import { logout } from "../../../utils/auth"
 import Avatar from "../Avatar"
@@ -14,7 +13,6 @@ interface IUserDropdownProps {
 
 function UserDropdown(props: IUserDropdownProps): JSX.Element {
   const router = useRouter()
-  const dispatch = useAppDispatch()
 
   const links = useMemo(
     () => [
@@ -26,8 +24,7 @@ function UserDropdown(props: IUserDropdownProps): JSX.Element {
       },
       {
         action: () => {
-          logout(dispatch)
-          router.push("/api/auth/logout")
+          logout()
         },
         body: <S.InnerLinkLogOff>log off</S.InnerLinkLogOff>,
       },
