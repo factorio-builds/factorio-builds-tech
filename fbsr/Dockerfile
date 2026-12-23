@@ -13,61 +13,64 @@ FROM maven:3.9-eclipse-temurin-21 AS build
 # Pin the three upstream repos to specific commits. Bump these deliberately,
 # never blindly: an upstream change to the WebAPIService request shape would
 # silently break FbsrClient.cs on the backend.
-ARG FBSR_REF=master
-ARG FDW_REF=master
-ARG DCBA_REF=master
+ARG FBSR_REF=2f0c698a9b92d02192e9e54c0c66c2ae59fcddad
+ARG FDW_REF=1abd6e6bf59ea1b15817e482024c74d9ebbe8167
+ARG DCBA_REF=49f10ce1380d3e08a38b7c78828c738915f00769
 
 WORKDIR /src
 
-RUN git clone --depth 1 --branch ${DCBA_REF} https://github.com/demodude4u/Discord-Core-Bot-Apple.git \
- && git clone --depth 1 --branch ${FDW_REF}  https://github.com/demodude4u/Java-Factorio-Data-Wrapper.git \
- && git clone --depth 1 --branch ${FBSR_REF} https://github.com/demodude4u/Factorio-FBSR.git
+RUN set -eu; \
+    checkout() { \
+        git init -q "$1"; \
+        git -C "$1" fetch -q --depth 1 "https://github.com/demodude4u/$1.git" "$2"; \
+        git -C "$1" checkout -q FETCH_HEAD; \
+    }; \
+    checkout Discord-Core-Bot-Apple "${DCBA_REF}"; \
+    checkout Java-Factorio-Data-Wrapper "${FDW_REF}"; \
+    checkout Factorio-FBSR "${FBSR_REF}"
+
+# Factorio 2.1 support that isn't merged upstream yet, see README.md
+COPY patches /src/patches
+RUN git -C Factorio-FBSR apply --verbose /src/patches/*.patch
 
 # Build order: DCBA → FDW → FBSR (FBSR depends on the other two as SNAPSHOTs).
 RUN --mount=type=cache,target=/root/.m2 \
     mvn -q -B -DskipTests install -f Discord-Core-Bot-Apple/DiscordCoreBotApple/pom.xml \
  && mvn -q -B -DskipTests install -f Java-Factorio-Data-Wrapper/FactorioDataWrapper/pom.xml \
- && mvn -q -B -DskipTests install -f Factorio-FBSR/FactorioBlueprintStringRenderer/pom.xml
-
-# Warm the local Maven cache for offline runtime use. `dependency:go-offline`
-# alone misses some transitive plugin deps, so we also run an actual
-# `exec:java help` — that exercises the exact codepath the runtime entrypoint
-# takes, so any missing artifact fails the build instead of first `docker run`.
-# Then copy ~/.m2 out of the buildkit cache mount so the runtime stage can
-# pick it up.
-RUN --mount=type=cache,target=/root/.m2 \
-    echo '{}' > /src/config.json \
- && mvn -q -B -f Factorio-FBSR/FactorioBlueprintStringRenderer/pom.xml \
-        dependency:go-offline \
- && mvn -q -B -f Factorio-FBSR/FactorioBlueprintStringRenderer/pom.xml \
-        exec:java -Dexec.args="help" \
- && rm /src/config.json \
- && cp -r /root/.m2 /m2
+ && mvn -q -B -DskipTests package dependency:copy-dependencies \
+        -DincludeScope=runtime -DoutputDirectory=/fbsr/lib \
+        -f Factorio-FBSR/FactorioBlueprintStringRenderer/pom.xml \
+ && cp -r Factorio-FBSR/FactorioBlueprintStringRenderer/target/classes /fbsr/classes
 
 #######################################################################
 # Runtime stage
 #######################################################################
-FROM maven:3.9-eclipse-temurin-21
+FROM eclipse-temurin:21-jre
 
 # fontconfig: FBSR renders text labels via java.awt → needs a fontconfig setup.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends fontconfig fonts-dejavu-core \
  && rm -rf /var/lib/apt/lists/*
 
-# /fbsr     — source tree (pom + src) we drive with `mvn exec:java`
+# /fbsr     — compiled classes and their dependencies. They have to be on the
+#             system class path (not `mvn exec:java`), otherwise ImageIO only
+#             finds the WebP plugin if it's first used by the main thread.
 # /data     — runtime working directory: config.json, profiles/, build/, assets/
 #             Mount a named volume here so first-run asset build is reused.
 ENV FBSR_HOME=/fbsr \
     FBSR_DATA=/data \
     JAVA_TOOL_OPTIONS="-Xmx4g"
 
-COPY --from=build /src/Factorio-FBSR/FactorioBlueprintStringRenderer ${FBSR_HOME}
-COPY --from=build /m2 /root/.m2
+COPY --from=build /fbsr ${FBSR_HOME}
 
 WORKDIR ${FBSR_DATA}
 
-COPY entrypoint.sh /usr/local/bin/entrypoint.sh
-RUN chmod +x /usr/local/bin/entrypoint.sh
+COPY --chmod=755 entrypoint.sh /usr/local/bin/entrypoint.sh
+
+# Fails the build if the class path is incomplete. The CLI needs a config file.
+RUN echo '{"factorio":{},"modportal":{}}' > config.json \
+ && java -cp "${FBSR_HOME}/classes:${FBSR_HOME}/lib/*" com.demod.fbsr.FBSRMain help > /dev/null \
+ && rm config.json
 
 EXPOSE 8080
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

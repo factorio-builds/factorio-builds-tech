@@ -1,0 +1,54 @@
+diff --git a/FactorioBlueprintStringRenderer/res/profile-vanilla.json b/FactorioBlueprintStringRenderer/res/profile-vanilla.json
+index 227130de..07195eb0 100644
+--- a/FactorioBlueprintStringRenderer/res/profile-vanilla.json
++++ b/FactorioBlueprintStringRenderer/res/profile-vanilla.json
+@@ -4,7 +4,8 @@
+ 		"base",
+ 		"space-age",
+ 		"quality",
+-		"elevated-rails"
++		"elevated-rails",
++		"recycler"
+   ],
+   "mod-overrides": {},
+   "entity-overrides": {
+@@ -33,4 +34,4 @@
+     "landfill": {"editor": true},
+     "water": {"editor": true}
+   }
+-}
+\ No newline at end of file
++}
+diff --git a/FactorioBlueprintStringRenderer/src/com/demod/fbsr/Profile.java b/FactorioBlueprintStringRenderer/src/com/demod/fbsr/Profile.java
+index 872d0ddb..fa188ac3 100644
+--- a/FactorioBlueprintStringRenderer/src/com/demod/fbsr/Profile.java
++++ b/FactorioBlueprintStringRenderer/src/com/demod/fbsr/Profile.java
+@@ -101,12 +101,13 @@ public class Profile {
+     public static final String ASSETS_ZIP_ATLAS_MANIFEST_JSON = "atlas-manifest.json";
+ 
+     public static final Set<String> BUILTIN_MODS = Set.of(
+-            "core", "base", "space-age", "quality", "elevated-rails");
++            "core", "base", "space-age", "quality", "elevated-rails", "recycler");
+     public static final Map<String, String> BUILTIN_TITLES = Map.of(
+         "base", "Base",
+         "quality", "Quality",
+         "space-age", "Space Age",
+-        "elevated-rails", "Elevated Rails");
++        "elevated-rails", "Elevated Rails",
++        "recycler", "Recycler");
+ 
+     //The BUILD statuses are named after the next step in the build process
+     public static enum ProfileStatus {
+diff --git a/FactorioBlueprintStringRenderer/src/com/demod/fbsr/bs/BSBlueprint.java b/FactorioBlueprintStringRenderer/src/com/demod/fbsr/bs/BSBlueprint.java
+index 8aede2ac..1efad154 100644
+--- a/FactorioBlueprintStringRenderer/src/com/demod/fbsr/bs/BSBlueprint.java
++++ b/FactorioBlueprintStringRenderer/src/com/demod/fbsr/bs/BSBlueprint.java
+@@ -96,7 +96,7 @@ public BlueprintModInfo(List<String> spaceAgeMods, List<String> mods, boolean ed
+ 			this.editor = editor;
+ 		}
+ 	}
+-	public static final List<String> SPACE_AGE_MODS = ImmutableList.of("space-age", "elevated-rails", "quality");
++	public static final List<String> SPACE_AGE_MODS = ImmutableList.of("space-age", "elevated-rails", "quality", "recycler");
+     public BlueprintModInfo loadModInfo(ModdingResolver resolver) {
+         Set<String> spaceAgeMods = new LinkedHashSet<>();
+         Set<String> mods = new LinkedHashSet<>();
