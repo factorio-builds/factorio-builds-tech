@@ -269,16 +269,14 @@ public class BuildEndpointsTests
     public async Task AddVersion_ShouldBePossible_WithWhatTheApiReturns()
     {
         var (client, user) = await api.CreateUser();
-        var build = await client.CreateBuild();
+        await client.CreateBuild();
+        var build = await client.GetAsync($"/builds/{user.UserName}/my-build").ShouldReturn(HttpStatusCode.OK);
         var hash = await client.CreatePayload();
 
-        await KnownBug.ShouldStillFail("a new version has to name the id of the previous one, but no response contains it",
-            async () =>
-            {
-                var previous = build.GetProperty("latest_version").GetProperty("id").GetGuid();
-                await client.PostAsync($"/builds/{user.UserName}/my-build/versions", VersionForm(hash, previous))
-                    .ShouldReturn(HttpStatusCode.Created);
-            });
+        var previous = build.GetProperty("latest_version").GetProperty("id").GetGuid();
+
+        await client.PostAsync($"/builds/{user.UserName}/my-build/versions", VersionForm(hash, previous))
+            .ShouldReturn(HttpStatusCode.Created);
     }
 
     [Fact]

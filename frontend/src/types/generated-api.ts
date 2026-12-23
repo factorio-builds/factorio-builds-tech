@@ -940,6 +940,8 @@ export interface components {
     }
     FullVersionModel: {
       _links: components["schemas"]["VersionLinks"]
+      /** The version's id. Adding a version requires the id of the latest one. */
+      id: string
       /** The version's payload hash. */
       hash: string
       /** The version's blueprint type. */
@@ -1110,6 +1112,8 @@ export interface components {
     }
     ThinVersionModel: {
       _links: components["schemas"]["VersionLinks"]
+      /** The version's id. Adding a version requires the id of the latest one. */
+      id: string
       /** The version's payload hash. */
       hash: string
       /** The version's blueprint type. */

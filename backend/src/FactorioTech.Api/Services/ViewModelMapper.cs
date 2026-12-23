@@ -78,6 +78,7 @@ public static class ViewModelMapper
         new()
         {
             Links = urlHelper.BuildLinks(version),
+            Id = version.VersionId,
             Hash = version.Hash,
             Type = version.Type,
             CreatedAt = version.CreatedAt,
@@ -90,6 +91,7 @@ public static class ViewModelMapper
         new()
         {
             Links = urlHelper.BuildLinks(version),
+            Id = version.VersionId,
             Hash = version.Hash,
             Type = version.Type,
             CreatedAt = version.CreatedAt,

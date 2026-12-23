@@ -18,6 +18,12 @@ public class VersionLinks
 public abstract class VersionModelBase : ViewModelBase<VersionLinks>
 {
     /// <summary>
+    ///     The version's id. Adding a version requires the id of the latest one.
+    /// </summary>
+    [Required]
+    public Guid Id { get; set; }
+
+    /// <summary>
     ///     The version's payload hash.
     /// </summary>
     [Required]
