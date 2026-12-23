@@ -46,6 +46,8 @@ public partial class FollowerService
         if (existing != null)
             return false;
 
+        await using var tx = await dbContext.Database.BeginTransactionAsync();
+
         try
         {
             dbContext.Add(new Favorite
@@ -63,6 +65,9 @@ public partial class FollowerService
             logger.LogWarning("Tried to add existing follower {UserId} to build {BuildId}", userId, buildId);
             return false;
         }
+
+        await UpdateFollowerCount(buildId, 1);
+        await tx.CommitAsync();
 
         return true;
     }
@@ -83,6 +88,8 @@ public partial class FollowerService
         if (existing == null)
             return false;
 
+        await using var tx = await dbContext.Database.BeginTransactionAsync();
+
         try
         {
             dbContext.Remove(existing);
@@ -95,8 +102,16 @@ public partial class FollowerService
             return false;
         }
 
+        await UpdateFollowerCount(buildId, -1);
+        await tx.CommitAsync();
+
         return true;
     }
+
+    // changed in the database, so that concurrent requests don't overwrite each other
+    private Task UpdateFollowerCount(Guid buildId, int change) =>
+        dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $@"UPDATE ""Builds"" SET ""FollowerCount"" = ""FollowerCount"" + {change} WHERE ""BuildId"" = {buildId}");
 
     private async Task<Guid> TryFindBuildId(string owner, string slug) =>
         await dbContext.Builds.AsNoTracking()

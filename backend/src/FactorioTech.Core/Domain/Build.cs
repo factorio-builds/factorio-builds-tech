@@ -66,7 +66,7 @@ public class Build
     public IEnumerable<User>? Followers { get; init; }
     public NpgsqlTsVector? SearchVector { get; init; }
 
-    // computed property -> will be set by the query
+    // denormalized -> kept up to date by the FollowerService
 
     public int FollowerCount { get; init; }
 
