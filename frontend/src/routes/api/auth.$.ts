@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router"
 import * as client from "openid-client"
-import { publicRuntimeConfig, serverRuntimeConfig } from "../../utils/config"
+import { publicRuntimeConfig } from "../../utils/config"
+import { serverRuntimeConfig } from "../../utils/server-config"
 import { signCookie, verifyCookie } from "../../utils/signed-cookie"
 
 // OIDC auth flow against IdentityServer. Four actions under /api/auth/$:
@@ -38,12 +39,18 @@ let configPromise: Promise<client.Configuration> | undefined
 
 function getOidcConfig(): Promise<client.Configuration> {
   if (!configPromise) {
-    configPromise = client.discovery(
-      new URL(publicRuntimeConfig.identityUrl),
-      serverRuntimeConfig.clientId,
-      undefined,
-      client.ClientSecretPost(serverRuntimeConfig.clientSecret)
-    )
+    configPromise = client
+      .discovery(
+        new URL(publicRuntimeConfig.identityUrl),
+        serverRuntimeConfig.clientId,
+        undefined,
+        client.ClientSecretPost(serverRuntimeConfig.clientSecret)
+      )
+      .catch((err) => {
+        // don't cache the failure, the identity server may just be starting
+        configPromise = undefined
+        throw err
+      })
   }
   return configPromise
 }
@@ -69,6 +76,7 @@ function setCookieHeader(name: string, value: string, maxAgeSeconds: number): st
     "HttpOnly",
     "SameSite=Lax",
     `Max-Age=${maxAgeSeconds}`,
+    ...(publicRuntimeConfig.webUrl.startsWith("https:") ? ["Secure"] : []),
   ].join("; ")
 }
 
@@ -97,7 +105,7 @@ async function handleLogin(): Promise<Response> {
 
   const url = client.buildAuthorizationUrl(config, {
     redirect_uri: redirectUri(),
-    scope: "openid profile email api offline_access",
+    scope: "openid profile email offline_access",
     code_challenge,
     code_challenge_method: "S256",
     state,
@@ -133,7 +141,9 @@ async function handleCallback(request: Request): Promise<Response> {
   const config = await getOidcConfig()
   const tokens = await client.authorizationCodeGrant(
     config,
-    new URL(request.url),
+    // TLS terminates at the proxy, so request.url is http:// here. openid-client
+    // derives the redirect_uri from this URL and it has to match the one we sent.
+    new URL(`${REDIRECT_PATH}${new URL(request.url).search}`, publicRuntimeConfig.webUrl),
     {
       expectedState: tx.state,
       pkceCodeVerifier: tx.code_verifier,

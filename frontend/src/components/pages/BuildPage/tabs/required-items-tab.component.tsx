@@ -1,4 +1,3 @@
-import React from "react"
 import { isBook } from "../../../../utils/build"
 import BlueprintRequiredItems from "../../../ui/BlueprintRequiredItems"
 import { TTabComponent } from "../tabs.component"

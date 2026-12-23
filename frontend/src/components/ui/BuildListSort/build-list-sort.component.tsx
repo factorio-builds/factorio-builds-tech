@@ -58,7 +58,8 @@ const SortDropdown: React.FC<{
     {
       onClose: close,
       shouldCloseOnBlur: true,
-      isOpen: true,
+      // an open overlay swallows every click outside of it
+      isOpen,
       isDismissable: true,
     },
     overlayRef

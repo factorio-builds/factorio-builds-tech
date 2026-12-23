@@ -38,7 +38,8 @@ export const createInitialValues = (build?: IFullBuild): IFormValues => {
     description: build.description || "",
     tags: build.tags,
     cover: {
-      type: build.latest_version.type === "blueprint" ? "hash" : "file",
+      // the current cover, which is kept unless another image is picked
+      type: "file",
       crop: null,
       file: null,
       url: build._links.cover?.href || null,
@@ -106,11 +107,14 @@ export const toFormData = (formValues: IValidFormValues): FormData => {
 }
 
 export const toPatchFormData = (formValues: IValidFormValues): FormData => {
+  const { cover } = formValues
+  const isCoverUnchanged = cover.type === "file" && !cover.file
+
   const request: IEditBuildRequest = {
     title: formValues.title,
     description: formValues.description,
     tags: formValues.tags,
-    cover: getCover(formValues.cover),
+    cover: isCoverUnchanged ? undefined : getCover(cover),
   }
 
   return toFormDataInner(request)

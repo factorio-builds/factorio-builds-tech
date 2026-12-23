@@ -13,7 +13,8 @@ import { getCssText, globalStyles } from "../design/stitches.config"
 import { mediaStyles, MediaContextProvider } from "../design/styles/media"
 import { makeStore } from "../redux/store"
 import type { RouterContext } from "../router"
-import { publicRuntimeConfig } from "../utils/config"
+import { publicConfigScript, publicRuntimeConfig } from "../utils/config"
+import AuthSync from "../components/AuthSync"
 import { AppInsightsContext } from "@microsoft/applicationinsights-react-js"
 import { initAppInsights, reactPlugin } from "../lib/appInsights"
 
@@ -63,6 +64,7 @@ function RootComponent() {
           <ReduxProvider store={store}>
             <MediaContextProvider disableDynamicMediaQueries>
               <SSRProvider>
+                <AuthSync />
                 <Outlet />
               </SSRProvider>
             </MediaContextProvider>
@@ -77,6 +79,7 @@ function RootDocument({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
       <head>
+        <script dangerouslySetInnerHTML={{ __html: publicConfigScript() }} />
         <HeadContent />
         <style
           id="fresnel-media"
