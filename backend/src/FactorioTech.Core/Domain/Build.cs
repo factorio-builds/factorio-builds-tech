@@ -111,6 +111,12 @@ public class Build
         Icons = version.Icons;
     }
 
+    public void ClearLatestVersion()
+    {
+        LatestVersion = null;
+        LatestVersionId = null;
+    }
+
     public void UpdateDetails(Instant now, string? title, string? description, IEnumerable<string>? tags, ImageMeta? coverMeta)
     {
         if (title != null)
