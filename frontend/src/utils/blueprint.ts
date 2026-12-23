@@ -21,6 +21,13 @@ export function isBook(
   return false
 }
 
+/** Upgrade and deconstruction planners decode fine, but can't be published. */
+export function isPublishable(
+  decodedObject: Partial<IDecodedBlueprintData & IDecodedBlueprintBookData>
+): boolean {
+  return Boolean(decodedObject?.blueprint || decodedObject?.blueprint_book)
+}
+
 export function isBlueprintItem(item: TBookItem): item is IBookItemBlueprint {
   const blueprintItem = item as IBookItemBlueprint
   if (blueprintItem.blueprint !== undefined) {

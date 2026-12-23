@@ -12,6 +12,7 @@ import {
   decodeBlueprint,
   isBlueprintItem,
   isBook,
+  isPublishable,
   isValidBlueprint,
 } from "../../../utils/blueprint"
 import { tagsFromHeuristics } from "../../../utils/blueprint-heuristics"
@@ -49,6 +50,7 @@ interface IStepStateValidBook {
 
 interface IStepStateInvalid {
   isValid: false
+  reason?: string
 }
 
 type TStepState =
@@ -89,6 +91,14 @@ const Step1: React.FC<IStep1Props> = (props) => {
     }
 
     const json = decodeBlueprint(encoded)
+
+    if (!isPublishable(json)) {
+      return {
+        isValid: false,
+        reason:
+          "Only blueprints and blueprint books can be published, not planners.",
+      }
+    }
 
     if (isBook(json)) {
       return {
@@ -220,6 +230,10 @@ const Step1: React.FC<IStep1Props> = (props) => {
 
             <p>You’ll get to adjust everything on the next screen.</p>
           </>
+        )}
+
+        {!stepState.isValid && stepState.reason && (
+          <p role="alert">{stepState.reason}</p>
         )}
 
         {error && <FormError error={error} />}
