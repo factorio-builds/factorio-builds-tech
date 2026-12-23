@@ -10,6 +10,13 @@
 #   endpoint will 500 but don't fail the assertions.
 
 services:
+  traefik:
+    # Some GitHub runners have a proxy of their own on 127.0.0.2:443, so binding
+    # to all addresses fails with "address already in use".
+    ports: !override
+      - 127.0.0.1:80:80
+      - 127.0.0.1:443:443
+
   web:
     build: !reset null
     image: ghcr.io/${IMAGE_REPO:-factorio-builds/factorio-builds-tech}/web:${IMAGE_TAG:-ci}
