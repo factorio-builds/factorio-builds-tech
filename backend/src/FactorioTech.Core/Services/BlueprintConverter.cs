@@ -28,6 +28,11 @@ public class BlueprintConverter
         WriteIndented = false,
     };
 
+    /// <summary>
+    /// The largest books are a few dozen megabytes of JSON. zlib can compress repetitive input by a factor of 1000.
+    /// </summary>
+    public const long MaxDecompressedBytes = 256 * 1024 * 1024;
+
     public Version DecodeGameVersion(ulong version)
     {
         var bytes = BitConverter.GetBytes(version).AsSpan();
@@ -55,6 +60,7 @@ public class BlueprintConverter
         var compressed = Convert.FromBase64String(blueprint[1..]);
         await using var decompressed = new MemoryStream(compressed);
         await using var decompresser = new InflaterInputStream(decompressed);
+        await using var limited = new LimitedReadStream(decompresser, MaxDecompressedBytes);
 
 #if DEBUG
         // set a breakpoint here and manually step into the if block to debug the json
@@ -70,7 +76,7 @@ public class BlueprintConverter
 
         try
         {
-            return await JsonSerializer.DeserializeAsync<FactorioApi.BlueprintEnvelope>(decompresser, JsonSerializerOptions) switch
+            return await JsonSerializer.DeserializeAsync<FactorioApi.BlueprintEnvelope>(limited, JsonSerializerOptions) switch
             {
                 { Blueprint: not null } envelope => envelope,
                 { BlueprintBook: not null } envelope => envelope,
@@ -80,14 +86,15 @@ public class BlueprintConverter
             };
 
         }
-        catch (Exception ex)
+        catch (JsonException ex)
         {
             decompressed.Seek(0, SeekOrigin.Begin);
             await using var debugInflater = new InflaterInputStream(decompressed);
             using var debugReader = new StreamReader(debugInflater);
-            var debugJson = await debugReader.ReadToEndAsync();
+            var debugJson = new char[1024];
+            var length = await debugReader.ReadBlockAsync(debugJson);
 
-            throw new Exception($"JSON: {debugJson}", ex);
+            throw new Exception($"JSON: {new string(debugJson, 0, length)}", ex);
         }
     }
 
