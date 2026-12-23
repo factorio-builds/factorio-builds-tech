@@ -43,4 +43,4 @@ docker build \
   fbsr
 ```
 
-Treat upstream bumps the same way as any other vendored dep: test that `POST /blueprint` still returns PNG bytes against a fixture blueprint before rolling out.
+Before rolling out a bump, rebuild the assets with `FBSR_FORCE_REBUILD=1` and run `fbsr/smoke-test.sh`. CI can't do this, because it has no Factorio install.
