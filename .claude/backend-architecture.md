@@ -1,6 +1,6 @@
 # Backend Architecture
 
-ASP.NET Core 6 monolith split into three projects under `backend/src/`. Follow the patterns described here when adding or modifying backend code — they are conventions enforced by code review, not by tooling.
+ASP.NET Core 10 monolith split into three projects under `backend/src/`. Follow the patterns described here when adding or modifying backend code — they are conventions enforced by code review, not by tooling.
 
 ## Projects
 

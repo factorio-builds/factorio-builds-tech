@@ -3,7 +3,7 @@ using FactorioTech.Identity;
 using FactorioTech.Identity.Configuration;
 using FactorioTech.Tests.Helpers;
 using FluentAssertions;
-using IdentityModel;
+using Duende.IdentityModel;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
