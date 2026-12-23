@@ -21,6 +21,20 @@ describe("http", () => {
     expect(search).toBe("?q=iron%20%26%20steel")
   })
 
+  it("repeats the name for each value of a list, as the API expects", async () => {
+    let tags: string[] = []
+    server.use(
+      mock.get(api("/builds"), ({ request }) => {
+        tags = new URL(request.url).searchParams.getAll("tags")
+        return HttpResponse.json({})
+      })
+    )
+
+    await http.get("/builds", { params: { tags: ["/a/b", "/c/d"] } })
+
+    expect(tags).toEqual(["/a/b", "/c/d"])
+  })
+
   it("uses an absolute URL as it is", async () => {
     server.use(
       mock.get("https://elsewhere.test/thing", () => HttpResponse.json("found"))
