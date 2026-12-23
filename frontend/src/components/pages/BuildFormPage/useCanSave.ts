@@ -12,6 +12,7 @@ function useCanSave(
 ): {
   canSave: boolean
   waitingForRender: boolean
+  renderFailed: boolean
 } {
   const selectedImageHref = useMemo(() => {
     if (payloadData.type === "blueprint") {
@@ -26,7 +27,7 @@ function useCanSave(
     formikProps.values.cover.url,
     formikProps.values.cover.hash,
   ])
-  const { loaded: renderIsReady } = useImage(selectedImageHref || undefined)
+  const { loaded: renderIsReady, error: renderFailed } = useImage(selectedImageHref || undefined)
 
   const { canSave, waitingForRender } = useMemo(() => {
     const waitingForRender =
@@ -44,7 +45,7 @@ function useCanSave(
     formikProps.values.cover.type,
   ])
 
-  return { canSave, waitingForRender }
+  return { canSave, waitingForRender, renderFailed }
 }
 
 export default useCanSave

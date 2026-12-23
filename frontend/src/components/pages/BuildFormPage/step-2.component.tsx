@@ -22,7 +22,7 @@ export interface IStep2Props {
 
 const Step2: React.FC<IStep2Props> = (props) => {
   const [page, setPage] = useState<TPage>("data")
-  const { canSave, waitingForRender } = useCanSave(
+  const { canSave, waitingForRender, renderFailed } = useCanSave(
     props.payloadData,
     props.submitStatus,
     props.formikProps
@@ -74,7 +74,9 @@ const Step2: React.FC<IStep2Props> = (props) => {
 
         {!canSave && waitingForRender && (
           <S.WaitingForRender>
-            Blueprint image is still rendering, please be patient.
+            {renderFailed
+              ? "The blueprint image couldn't be rendered. Pick a custom cover image instead."
+              : "Blueprint image is still rendering, please be patient."}
           </S.WaitingForRender>
         )}
 
