@@ -15,10 +15,18 @@ public static class Utils
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static TR Let<T, TR>(this T v, Func<T, TR> f) => f(v);
 
+    /// <summary>
+    /// Factorio 2.x omits the signal type when it is "item" and adds new types such as "space-location" and
+    /// "quality". We only distinguish virtual signals, because that's the only distinction the icon assets make.
+    /// </summary>
     public static IEnumerable<GameIcon> ToGameIcons(this IEnumerable<FactorioApi.Icon>? icons) =>
         icons?.OrderBy(i => i.Index)
-            .Select(i => new GameIcon(Enum.Parse<IconType>(i.Signal.Type, true), i.Signal.Name))
+            .Where(i => !string.IsNullOrEmpty(i.Signal?.Name))
+            .Select(i => new GameIcon(ToIconType(i.Signal.Type), i.Signal.Name))
         ?? Enumerable.Empty<GameIcon>();
+
+    private static IconType ToIconType(string? signalType) =>
+        signalType is "virtual" or "virtual-signal" ? IconType.Virtual : IconType.Item;
 
     public static IReadOnlyDictionary<string, int> ToItemStats(this IEnumerable<FactorioApi.Item>? items) =>
         items?.GroupBy(e => e.Name)
