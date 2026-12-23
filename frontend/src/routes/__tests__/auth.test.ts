@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { http, HttpResponse } from "msw"
 import { server } from "../../test/server"
-import { publicRuntimeConfig, serverRuntimeConfig } from "../../utils/config"
+import { publicRuntimeConfig } from "../../utils/config"
+import { serverRuntimeConfig } from "../../utils/server-config"
 import { signCookie } from "../../utils/signed-cookie"
 import { Route } from "../api/auth.$"
 

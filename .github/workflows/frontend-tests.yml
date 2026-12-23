@@ -48,3 +48,11 @@ jobs:
             const { total } = require("./coverage/coverage-summary.json")
             console.log(`Frontend tests cover **${total.lines.pct}%** of lines (${total.lines.covered}/${total.lines.total})`)
           ' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check that no server config is in the client bundle
+        run: |
+          npm run build
+          if grep -rlE 'CLIENT_SECRET|COOKIE_SECRET|511536EF-F270' dist/client; then
+            echo "::error::server-config.ts must not be imported by client code"
+            exit 1
+          fi
