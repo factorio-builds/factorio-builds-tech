@@ -78,6 +78,12 @@ test("a Factorio 2.x blueprint can be published", async ({ page }) => {
 
   await expect(page).toHaveURL(new RegExp(`/${username}/e2e-belt-`))
   await expect(page.getByRole("heading", { name: title })).toBeVisible()
+  // styles of components that weren't on the first page: not the default blue
+  await expect(page.getByRole("link", { name: "details" })).not.toHaveCSS(
+    "color",
+    "rgb(0, 0, 238)"
+  )
+  await page.screenshot({ path: "test-results/published.png" })
   await expect(
     page.locator('img[src*="/images/covers/"]').first()
   ).toHaveJSProperty("complete", true)
