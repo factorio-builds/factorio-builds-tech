@@ -1,15 +1,18 @@
 import React, { useMemo, useState } from "react"
+import { useMutation } from "@tanstack/react-query"
 import { FormikProps } from "formik"
-import { useApi } from "../../../hooks/useApi"
+import { useAppSelector } from "../../../redux/store"
 import {
   IDecodedBlueprintBookData,
   IDecodedBlueprintData,
 } from "../../../types"
 import { ICreatePayloadResult, IFullPayload } from "../../../types/models"
+import { http, HttpError } from "../../../utils/http"
 import {
   decodeBlueprint,
   isBlueprintItem,
   isBook,
+  isPublishable,
   isValidBlueprint,
 } from "../../../utils/blueprint"
 import { tagsFromHeuristics } from "../../../utils/blueprint-heuristics"
@@ -47,6 +50,7 @@ interface IStepStateValidBook {
 
 interface IStepStateInvalid {
   isValid: false
+  reason?: string
 }
 
 type TStepState =
@@ -61,10 +65,21 @@ interface IStep1Props {
 
 const Step1: React.FC<IStep1Props> = (props) => {
   const [encoded, setEncoded] = useState("")
-  const [{ error }, execute] = useApi<ICreatePayloadResult>({
-    url: "/payloads",
-    method: "PUT",
+  const accessToken = useAppSelector((s) => s.auth?.user?.accessToken)
+  const createPayloadMutation = useMutation<
+    ICreatePayloadResult,
+    HttpError,
+    { encoded: string }
+  >({
+    mutationFn: async (data) => {
+      const res = await http.put<ICreatePayloadResult>("/payloads", {
+        data,
+        accessToken,
+      })
+      return res.data
+    },
   })
+  const error = createPayloadMutation.error ?? undefined
 
   const stepState: TStepState = useMemo(() => {
     const isValid = isValidBlueprint(encoded)
@@ -76,6 +91,14 @@ const Step1: React.FC<IStep1Props> = (props) => {
     }
 
     const json = decodeBlueprint(encoded)
+
+    if (!isPublishable(json)) {
+      return {
+        isValid: false,
+        reason:
+          "Only blueprints and blueprint books can be published, not planners.",
+      }
+    }
 
     if (isBook(json)) {
       return {
@@ -101,14 +124,15 @@ const Step1: React.FC<IStep1Props> = (props) => {
       return
     }
 
-    const res = await execute({
-      data: { encoded },
-    }).catch((err) => {
-      // TODO: handle error
-      console.error(err)
-    })
+    const data = await createPayloadMutation
+      .mutateAsync({ encoded })
+      .catch((err) => {
+        // TODO: handle error
+        console.error(err)
+        return undefined
+      })
 
-    if (!res) {
+    if (!data) {
       return
     }
 
@@ -116,21 +140,24 @@ const Step1: React.FC<IStep1Props> = (props) => {
       ? stepState.json.blueprint_book
       : stepState.json.blueprint
 
-    props.formikProps.setFieldValue("isBook", stepState.isBook)
-    props.formikProps.setFieldValue("title", bp.label)
-    // TODO: set validity/availability of slug
-    props.formikProps.setFieldValue("slug", res.data.extracted_slug.slug)
-    props.formikProps.setFieldValue("description", bp.description || "")
-    props.formikProps.setFieldValue("hash", res.data.payload.hash)
-    props.formikProps.setFieldValue("tags", stepState.tags)
-    props.formikProps.setFieldValue("version.icons", res.data.payload.icons)
+    const { values, setValues } = props.formikProps
+    // in one call: each setFieldValue would validate against outdated values
+    setValues({
+      ...values,
+      isBook: stepState.isBook,
+      title: bp.label,
+      // TODO: set validity/availability of slug
+      slug: data.extracted_slug.slug,
+      description: bp.description || "",
+      hash: data.payload.hash,
+      tags: stepState.tags,
+      version: { ...values.version, icons: data.payload.icons },
+      cover: stepState.isBook
+        ? values.cover
+        : { ...values.cover, type: "hash", hash: data.payload.hash },
+    })
 
-    if (!stepState.isBook) {
-      props.formikProps.setFieldValue("cover.type", "hash")
-      props.formikProps.setFieldValue("cover.hash", res.data.payload.hash)
-    }
-
-    props.goToNextStep(res.data.payload)
+    props.goToNextStep(data.payload)
   }
 
   function handleOnChange(e: React.ChangeEvent<HTMLTextAreaElement>): void {
@@ -206,6 +233,10 @@ const Step1: React.FC<IStep1Props> = (props) => {
 
             <p>You’ll get to adjust everything on the next screen.</p>
           </>
+        )}
+
+        {!stepState.isValid && stepState.reason && (
+          <p role="alert">{stepState.reason}</p>
         )}
 
         {error && <FormError error={error} />}

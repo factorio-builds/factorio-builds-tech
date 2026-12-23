@@ -1,4 +1,3 @@
-import React from "react"
 import cx from "classnames"
 import { IIcon } from "../../../types/models"
 import ItemIcon from "../ItemIcon"

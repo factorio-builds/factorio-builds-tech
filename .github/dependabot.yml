@@ -1,46 +1,44 @@
 version: 2
 updates:
-  - package-ecosystem: "github-actions"
-    directory: "/"
+  - package-ecosystem: github-actions
+    directory: /
     schedule:
-      interval: "daily"
-  - package-ecosystem: "gitsubmodule"
-    directory: "/"
-    schedule:
-      interval: "daily"
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
 
-  # infrastructure
-  - package-ecosystem: "terraform"
-    directory: "/infrastructure/"
+  - package-ecosystem: terraform
+    directory: /infrastructure/
     schedule:
-      interval: "daily"
+      interval: monthly
 
-  # frontend
-  - package-ecosystem: "docker"
-    directory: "/frontend/"
+  - package-ecosystem: npm
+    directory: /frontend/
     schedule:
-      interval: "daily"
-  # - package-ecosystem: "npm"
-  #   directory: "/frontend/"
-  #   schedule:
-  #     interval: "weekly"
+      interval: weekly
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
 
-  # backend
-  - package-ecosystem: "docker"
-    directory: "/backend/"
+  - package-ecosystem: nuget
+    directory: /backend/
     schedule:
-      interval: "daily"
-  - package-ecosystem: "nuget"
-    directory: "/backend/"
-    schedule:
-      interval: "daily"
+      interval: weekly
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # these moved to commercial licenses
+      - dependency-name: FluentAssertions
+        versions: [">=8"]
+      - dependency-name: SixLabors.*
+        versions: [">=3"]
 
-  # fbsr-wrapper
-  - package-ecosystem: "docker"
-    directory: "/fbsr-wrapper/"
+  - package-ecosystem: docker
+    directories:
+      - /backend/
+      - /frontend/
+      - /fbsr/
     schedule:
-      interval: "daily"
-  - package-ecosystem: "maven"
-    directory: "/fbsr-wrapper/"
-    schedule:
-      interval: "weekly"
+      interval: monthly

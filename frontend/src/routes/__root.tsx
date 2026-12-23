@@ -2,16 +2,19 @@ import {
   HeadContent,
   Outlet,
   Scripts,
-  createRootRoute,
+  createRootRouteWithContext,
 } from "@tanstack/react-router"
+import { QueryClientProvider } from "@tanstack/react-query"
 import { SSRProvider } from "@react-aria/ssr"
 import type { ReactNode } from "react"
 import { Provider as ReduxProvider } from "react-redux"
-import { useEffect, useMemo } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { getCssText, globalStyles } from "../design/stitches.config"
 import { mediaStyles, MediaContextProvider } from "../design/styles/media"
 import { makeStore } from "../redux/store"
-import { publicRuntimeConfig } from "../utils/config"
+import type { RouterContext } from "../router"
+import { publicConfigScript, publicRuntimeConfig } from "../utils/config"
+import AuthSync from "../components/AuthSync"
 import { AppInsightsContext } from "@microsoft/applicationinsights-react-js"
 import { initAppInsights, reactPlugin } from "../lib/appInsights"
 
@@ -19,7 +22,7 @@ import { initAppInsights, reactPlugin } from "../lib/appInsights"
 // getCssText() picks them up on first render.
 globalStyles()
 
-export const Route = createRootRoute({
+export const Route = createRootRouteWithContext<RouterContext>()({
   head: () => ({
     meta: [
       { charSet: "utf-8" },
@@ -45,6 +48,7 @@ export const Route = createRootRoute({
 })
 
 function RootComponent() {
+  const { queryClient } = Route.useRouteContext()
   const store = useMemo(() => makeStore(), [])
 
   useEffect(() => {
@@ -56,22 +60,36 @@ function RootComponent() {
   return (
     <RootDocument>
       <AppInsightsContext.Provider value={reactPlugin}>
-        <ReduxProvider store={store}>
-          <MediaContextProvider disableDynamicMediaQueries>
-            <SSRProvider>
-              <Outlet />
-            </SSRProvider>
-          </MediaContextProvider>
-        </ReduxProvider>
+        <QueryClientProvider client={queryClient}>
+          <ReduxProvider store={store}>
+            <MediaContextProvider disableDynamicMediaQueries>
+              <SSRProvider>
+                <AuthSync />
+                <Outlet />
+              </SSRProvider>
+            </MediaContextProvider>
+          </ReduxProvider>
+        </QueryClientProvider>
       </AppInsightsContext.Provider>
     </RootDocument>
   )
 }
 
+// Stitches keeps adding rules to the server's <style> element in the browser.
+// Its content must never change: React would replace the element's style sheet,
+// and rules added after that would have no effect.
+function readStitchesCss(): string {
+  if (typeof document === "undefined") return getCssText()
+  return document.getElementById("stitches")?.innerHTML ?? getCssText()
+}
+
 function RootDocument({ children }: { children: ReactNode }) {
+  const [stitchesCss] = useState(readStitchesCss)
+
   return (
     <html lang="en">
       <head>
+        <script dangerouslySetInnerHTML={{ __html: publicConfigScript() }} />
         <HeadContent />
         <style
           id="fresnel-media"
@@ -79,7 +97,7 @@ function RootDocument({ children }: { children: ReactNode }) {
         />
         <style
           id="stitches"
-          dangerouslySetInnerHTML={{ __html: getCssText() }}
+          dangerouslySetInnerHTML={{ __html: stitchesCss }}
         />
       </head>
       <body>

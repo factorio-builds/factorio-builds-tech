@@ -16,34 +16,100 @@ on:
 env:
   version: "1.0.0-ci${{ github.run_id }}"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+
+      - name: Type check
+        run: npm run type-check
+
+      - name: Unit tests
+        run: npm test -- --coverage
+
+      - name: Report coverage
+        run: |
+          node -e '
+            const { total } = require("./coverage/coverage-summary.json")
+            console.log(`Frontend unit tests cover **${total.lines.pct}%** of lines (${total.lines.covered}/${total.lines.total})`)
+          ' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Build
+        run: npm run build
+
+      - name: Check that no server config is in the client bundle
+        run: |
+          if grep -rlE 'CLIENT_SECRET|COOKIE_SECRET|511536EF-F270' dist/client; then
+            echo "::error::server-config.ts must not be imported by client code"
+            exit 1
+          fi
+
+  backend:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: backend/global.json
+
+      - name: Test
+        # includes the tests that start a PostgreSQL container
+        run: |
+          dotnet test --configuration Release --results-directory coverage \
+            --collect "XPlat Code Coverage" \
+            -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.ExcludeByFile="**/Migrations/*.cs"
+
+      - name: Report coverage
+        run: |
+          rate=$(grep -ohm1 '<coverage line-rate="[0-9.]*"' coverage/*/coverage.cobertura.xml | grep -o '[0-9.]*')
+          echo "Backend tests cover **$(awk "BEGIN { printf \"%.1f\", $rate * 100 }")%** of lines in FactorioTech.Core" >> "$GITHUB_STEP_SUMMARY"
+
+  # The only check that branch protection requires, so it has to fail when the
+  # tests do. A job that is skipped because of a failed dependency would pass.
   build-and-push:
     runs-on: ubuntu-latest
+    needs: [frontend, backend]
+    if: ${{ !cancelled() }}
     permissions:
       contents: read
       packages: write
     steps:
-      - name: Checkout
-        uses: actions/checkout@v2.3.4
-        with:
-          submodules: true
+      - name: Require the tests to pass
+        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'skipped') }}
+        run: exit 1
 
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v1.1.0
+      - name: Checkout
+        uses: actions/checkout@v7
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v1.3.0
-
-      - name: Cache Docker layers
-        uses: actions/cache@v3
-        with:
-          path: /tmp/.buildx-cache
-          key: ${{ runner.os }}-buildx
-          restore-keys: |
-            ${{ runner.os }}-buildx
+        uses: docker/setup-buildx-action@v4
 
       - name: Login to GitHub Container Registry
-        uses: docker/login-action@v1.9.0
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -52,31 +118,8 @@ jobs:
       - name: Ensure tags are in sync
         run: diff frontend/src/tags.json backend/tags.json
 
-      - name: Build backend base image
-        uses: docker/build-push-action@v2.4.0
-        with:
-          context: ./backend
-          file: ./backend/Dockerfile
-          target: build
-          push: false
-          load: true
-          build-args: |
-            version=${{ env.version }}
-            build_branch=${{ github.ref }}
-            build_sha=${{ github.sha }}
-            build_uri=${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          tags: ${{ github.repository }}/build:ci
-          cache-from: type=local,src=/tmp/.buildx-cache
-          cache-to: type=local,dest=/tmp/.buildx-cache,mode=max
-
-      - name: Run tests
-        run: |
-          docker run --rm ${{ github.repository }}/build:ci test \
-            --no-restore --no-build --configuration Release \
-            --verbosity normal --logger trx --filter Type=Fast
-
       - name: Build and push - fbsr
-        uses: docker/build-push-action@v2.4.0
+        uses: docker/build-push-action@v7
         with:
           context: ./fbsr
           file: ./fbsr/Dockerfile
@@ -93,7 +136,7 @@ jobs:
             org.opencontainers.image.ref.name=${{ github.ref }}
 
       - name: Build and push - web
-        uses: docker/build-push-action@v2.4.0
+        uses: docker/build-push-action@v7
         with:
           context: ./frontend
           file: ./frontend/Dockerfile
@@ -113,7 +156,7 @@ jobs:
             org.opencontainers.image.ref.name=${{ github.ref }}
 
       - name: Build and push - api
-        uses: docker/build-push-action@v2.4.0
+        uses: docker/build-push-action@v7
         with:
           context: ./backend
           file: ./backend/Dockerfile
@@ -134,7 +177,7 @@ jobs:
             org.opencontainers.image.ref.name=${{ github.ref }}
 
       - name: Build and push - identity
-        uses: docker/build-push-action@v2.4.0
+        uses: docker/build-push-action@v7
         with:
           context: ./backend
           file: ./backend/Dockerfile
@@ -165,30 +208,24 @@ jobs:
       IMAGE_TAG: 1.0.0-ci${{ github.run_id }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: "npm"
           cache-dependency-path: frontend/package-lock.json
 
       - name: Login to GitHub Container Registry
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Generate dev TLS certificate
-        # docker-compose mounts .local/dev-certificate.pfx into the api +
-        # identity containers as their data-protection key. Generate a throwaway
-        # one for CI — never committed to the repo.
-        run: |
-          cd .local
-          bash ../scripts/generate-certificate.sh
-          mv certificate.pfx dev-certificate.pfx
+      - name: Generate certificate for the fake GitHub
+        run: scripts/prepare-e2e.sh
 
       - name: Map local.factorio.tech hostnames to localhost
         run: |
@@ -233,7 +270,7 @@ jobs:
 
       - name: Upload Playwright report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-report
           path: frontend/playwright-report
@@ -252,10 +289,12 @@ jobs:
     needs:
       - build-and-push
       - e2e
-    if: ${{ github.ref == 'refs/heads/main' }}
+    # Set the repository variable DEPLOY_ENABLED to "true" once AZURE_CREDENTIALS
+    # holds a valid service principal again. It has been expired since May 2026.
+    if: ${{ github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true' }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v2.3.4
+        uses: actions/checkout@v7
 
       - name: Login to AKS
         uses: azure/aks-set-context@v1.1
@@ -288,6 +327,7 @@ jobs:
             --set-string postgres.diskURI=${{ secrets.POSTGRES_DISK_URI }} \
             --set-string web.clientId=${{ secrets.WEB_CLIENT_ID }} \
             --set-string web.clientSecret=${{ secrets.WEB_CLIENT_SECRET }} \
+            --set-string web.cookieSecret=${{ secrets.WEB_COOKIE_SECRET }} \
             --set-string identity.providers[0].name=GitHub \
             --set-string identity.providers[0].clientId=${{ secrets.OAUTH_GITHUB_CLIENT_ID }} \
             --set-string identity.providers[0].clientSecret=${{ secrets.OAUTH_GITHUB_CLIENT_SECRET }} \

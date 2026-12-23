@@ -96,7 +96,11 @@ createServer(async (req, res) => {
   }
   try {
     const response = await server.fetch(new Request(url.toString(), init))
-    res.writeHead(response.status, Object.fromEntries(response.headers))
+    // Object.fromEntries(headers) would keep only the last Set-Cookie
+    const responseHeaders = Object.fromEntries(response.headers)
+    const cookies = response.headers.getSetCookie()
+    if (cookies.length > 0) responseHeaders["set-cookie"] = cookies
+    res.writeHead(response.status, responseHeaders)
     if (response.body) {
       const reader = response.body.getReader()
       while (true) {

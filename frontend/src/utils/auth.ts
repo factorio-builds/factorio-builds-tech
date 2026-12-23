@@ -1,38 +1,25 @@
-import { Dispatch } from "redux"
 import { IStoreUser } from "../types/models"
-import { axios } from "./axios"
 
 // Server-side OIDC handler lives in the TanStack Start server route at
-// src/routes/api/auth.$.ts. This module is the client/shared helper
-// surface — redux + axios sync only.
+// src/routes/api/auth.$.ts. Bearer tokens are read from the redux auth slice
+// per request by the http wrapper, so no global header sync is needed here.
 
-export interface SessionLike {
-  user: { sub: string; username?: string } & Record<string, unknown>
-  accessToken?: string
+interface IMeResponse {
+  user: { sub: string; username: string }
+  accessToken: string
 }
 
-export function sync(user: IStoreUser | null): void {
-  axios.defaults.headers.common.Authorization = user?.accessToken
-    ? `Bearer ${user.accessToken}`
-    : ""
+export async function fetchCurrentUser(): Promise<IStoreUser | null> {
+  const res = await fetch("/api/auth/me")
+  if (res.status === 401) return null
+  if (!res.ok) throw new Error(`/api/auth/me failed with status ${res.status}`)
+
+  const { user, accessToken } = (await res.json()) as IMeResponse
+  return { id: user.sub, username: user.username, accessToken }
 }
 
-export function login(session: SessionLike, dispatch: Dispatch): void {
-  dispatch({
-    type: "SET_USER",
-    payload: {
-      id: session.user.sub,
-      username: (session.user.username as string) ?? "",
-      accessToken: session.accessToken ?? "",
-    },
-  })
-
-  axios.defaults.headers.common.Authorization = `Bearer ${
-    session.accessToken ?? ""
-  }`
-}
-
-export function logout(dispatch: Dispatch): void {
-  axios.defaults.headers.common.Authorization = ""
-  dispatch({ type: "UNSET_USER" })
+// A full page load, since the server has to clear the session cookie and end
+// the session at the identity server.
+export function logout(): void {
+  window.location.assign("/api/auth/logout")
 }

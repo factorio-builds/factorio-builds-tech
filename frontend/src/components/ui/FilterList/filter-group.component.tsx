@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react"
+import { useMemo, useState } from "react"
 import startCase from "lodash/startCase"
 import { ITag } from "../../../redux/reducers/filters"
 import { useAppSelector } from "../../../redux/store"

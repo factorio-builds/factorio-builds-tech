@@ -94,6 +94,16 @@ public partial class ImageService
             using var image = await Image.LoadAsync(imageData);
             using var processedImage = new MemoryStream();
 
+            // upstream FBSR's web api has no size limit, so we have to scale down large blueprints ourselves
+            if (image.Width > AppConfig.Rendering.MaxWidth || image.Height > AppConfig.Rendering.MaxHeight)
+            {
+                image.Mutate(x => x.Resize(new ResizeOptions
+                {
+                    Size = new Size(AppConfig.Rendering.MaxWidth, AppConfig.Rendering.MaxHeight),
+                    Mode = ResizeMode.Max,
+                }));
+            }
+
             // quantize to 8bit to reduce size by about 50% (this is lossy but worth it)
             await image.SaveAsPngAsync(processedImage, new PngEncoder
             {

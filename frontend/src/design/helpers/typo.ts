@@ -1,4 +1,3 @@
-import { CssComponent } from "@stitches/react/types/styled-component"
 import { css } from "../stitches.config"
 import { EFontScale, ETypo, TYPO } from "../tokens/typo"
 
@@ -36,7 +35,7 @@ function getStyles(fontScale: EFontScale) {
   })
 }
 
-export function getTypo(typo: ETypo): CssComponent {
+export function getTypo(typo: ETypo): ReturnType<typeof getStyles> {
   const mappedTypo = typoMapper(typo)
   return getStyles(mappedTypo)
 }

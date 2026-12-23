@@ -41,7 +41,8 @@ function resolveHref(href: HrefLike): string {
 }
 
 function isExternal(href: string): boolean {
-  return /^(?:[a-z]+:|\/\/)/i.test(href)
+  // Server routes under /api/ need a full page load, the router can't render them.
+  return /^(?:[a-z]+:|\/\/|\/api\/)/i.test(href)
 }
 
 function isPassHrefCandidate(node: React.ReactNode): boolean {
