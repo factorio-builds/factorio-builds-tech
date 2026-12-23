@@ -319,10 +319,17 @@ public partial class BuildService
             .Where(v => v.BuildId == build.BuildId)
             .ToListAsync();
 
-        dbContext.Remove(build);
+        await using var tx = await dbContext.Database.BeginTransactionAsync();
+
+        // the build and its latest version reference each other, so neither can be deleted first
+        build.ClearLatestVersion();
+        await dbContext.SaveChangesAsync();
+
         dbContext.RemoveRange(versions);
+        dbContext.Remove(build);
 
         await dbContext.SaveChangesAsync();
+        await tx.CommitAsync();
 
         return new DeleteResult.Success();
     }

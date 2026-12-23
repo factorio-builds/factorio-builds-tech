@@ -378,12 +378,13 @@ public class BuildEndpointsTests
         var (admin, _) = await api.CreateUser(Role.Administrator);
         var url = $"/builds/{user.UserName}/my-build";
 
-        await KnownBug.ShouldStillFail("returns 500, because the build and its latest version reference each other",
-            async () =>
-            {
-                await admin.DeleteAsync(url).ShouldReturn(HttpStatusCode.NoContent);
-                await admin.GetAsync(url).ShouldReturn(HttpStatusCode.NotFound);
-            });
+        await owner.PostAsync($"{url}/versions", VersionForm(await owner.CreatePayload(), await LatestVersionId(user)))
+            .ShouldReturn(HttpStatusCode.Created);
+        await owner.PutAsync($"{url}/followers", null).ShouldReturn(HttpStatusCode.NoContent);
+
+        await admin.DeleteAsync(url).ShouldReturn(HttpStatusCode.NoContent);
+
+        await admin.GetAsync(url).ShouldReturn(HttpStatusCode.NotFound);
     }
 
     [Fact]
