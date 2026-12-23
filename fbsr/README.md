@@ -2,7 +2,7 @@
 
 Thin Docker wrapper around upstream [`demodude4u/Factorio-FBSR`](https://github.com/demodude4u/Factorio-FBSR). Replaces the old Spring Boot `fbsr-wrapper` directory.
 
-The image builds upstream FBSR at container build time and runs `bot-run` with the Web API enabled at runtime. The Web API contract (`POST /blueprint`, snake-case JSON body, `image/png` response when `return-single-image: true`) is consumed by [`backend/src/FactorioTech.Core/Services/FbsrClient.cs`](../backend/src/FactorioTech.Core/Services/FbsrClient.cs).
+The image builds upstream FBSR at container build time and runs `bot-run` with the Web API enabled at runtime. The Web API contract (`POST /blueprint`, JSON body with `blueprint` and `return-single-image`, `image/png` response when `return-single-image: true`) is consumed by [`backend/src/FactorioTech.Core/Services/FbsrClient.cs`](../backend/src/FactorioTech.Core/Services/FbsrClient.cs).
 
 ## First-run prerequisites
 
