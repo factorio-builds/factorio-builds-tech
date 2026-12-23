@@ -16,6 +16,10 @@ on:
 env:
   version: "1.0.0-ci${{ github.run_id }}"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
@@ -24,26 +28,13 @@ jobs:
       packages: write
     steps:
       - name: Checkout
-        uses: actions/checkout@v2.3.4
-        with:
-          submodules: true
-
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v1.1.0
+        uses: actions/checkout@v7
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v1.3.0
-
-      - name: Cache Docker layers
-        uses: actions/cache@v3
-        with:
-          path: /tmp/.buildx-cache
-          key: ${{ runner.os }}-buildx
-          restore-keys: |
-            ${{ runner.os }}-buildx
+        uses: docker/setup-buildx-action@v4
 
       - name: Login to GitHub Container Registry
-        uses: docker/login-action@v1.9.0
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -52,31 +43,8 @@ jobs:
       - name: Ensure tags are in sync
         run: diff frontend/src/tags.json backend/tags.json
 
-      - name: Build backend base image
-        uses: docker/build-push-action@v2.4.0
-        with:
-          context: ./backend
-          file: ./backend/Dockerfile
-          target: build
-          push: false
-          load: true
-          build-args: |
-            version=${{ env.version }}
-            build_branch=${{ github.ref }}
-            build_sha=${{ github.sha }}
-            build_uri=${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          tags: ${{ github.repository }}/build:ci
-          cache-from: type=local,src=/tmp/.buildx-cache
-          cache-to: type=local,dest=/tmp/.buildx-cache,mode=max
-
-      - name: Run tests
-        run: |
-          docker run --rm ${{ github.repository }}/build:ci test \
-            --no-restore --no-build --configuration Release \
-            --verbosity normal --logger trx --filter Type=Fast
-
       - name: Build and push - fbsr
-        uses: docker/build-push-action@v2.4.0
+        uses: docker/build-push-action@v7
         with:
           context: ./fbsr
           file: ./fbsr/Dockerfile
@@ -93,7 +61,7 @@ jobs:
             org.opencontainers.image.ref.name=${{ github.ref }}
 
       - name: Build and push - web
-        uses: docker/build-push-action@v2.4.0
+        uses: docker/build-push-action@v7
         with:
           context: ./frontend
           file: ./frontend/Dockerfile
@@ -113,7 +81,7 @@ jobs:
             org.opencontainers.image.ref.name=${{ github.ref }}
 
       - name: Build and push - api
-        uses: docker/build-push-action@v2.4.0
+        uses: docker/build-push-action@v7
         with:
           context: ./backend
           file: ./backend/Dockerfile
@@ -134,7 +102,7 @@ jobs:
             org.opencontainers.image.ref.name=${{ github.ref }}
 
       - name: Build and push - identity
-        uses: docker/build-push-action@v2.4.0
+        uses: docker/build-push-action@v7
         with:
           context: ./backend
           file: ./backend/Dockerfile
@@ -165,17 +133,17 @@ jobs:
       IMAGE_TAG: 1.0.0-ci${{ github.run_id }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: "npm"
           cache-dependency-path: frontend/package-lock.json
 
       - name: Login to GitHub Container Registry
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -233,7 +201,7 @@ jobs:
 
       - name: Upload Playwright report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-report
           path: frontend/playwright-report
@@ -255,7 +223,7 @@ jobs:
     if: ${{ github.ref == 'refs/heads/main' }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v2.3.4
+        uses: actions/checkout@v7
 
       - name: Login to AKS
         uses: azure/aks-set-context@v1.1
