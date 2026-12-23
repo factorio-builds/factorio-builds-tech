@@ -81,7 +81,7 @@
     "lightningcss-linux-x64-musl": "^1.32.0"
   },
   "devDependencies": {
-    "@playwright/test": "^1.60.0",
+    "@playwright/test": "^1.66.1",
     "@tanstack/router-plugin": "^1.168.1",
     "@testing-library/dom": "^10.4.0",
     "@testing-library/react": "^16.3.0",
