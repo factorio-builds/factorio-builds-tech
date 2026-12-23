@@ -97,7 +97,7 @@ async function handleLogin(): Promise<Response> {
 
   const url = client.buildAuthorizationUrl(config, {
     redirect_uri: redirectUri(),
-    scope: "openid profile email api offline_access",
+    scope: "openid profile email offline_access",
     code_challenge,
     code_challenge_method: "S256",
     state,
