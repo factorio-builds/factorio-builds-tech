@@ -20,7 +20,18 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
-      use: { ...devices["Desktop Chrome"] },
+      use: {
+        ...devices["Desktop Chrome"],
+        launchOptions: {
+          // the stack in docker-compose.ci.yaml, including its fake GitHub
+          args: [
+            "--host-resolver-rules=" +
+              "MAP github.com:443 127.0.0.1:8443," +
+              "MAP local.factorio.tech 127.0.0.1," +
+              "MAP *.local.factorio.tech 127.0.0.1",
+          ],
+        },
+      },
     },
   ],
   webServer: process.env.E2E_BASE_URL

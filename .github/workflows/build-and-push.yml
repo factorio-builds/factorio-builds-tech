@@ -190,6 +190,9 @@ jobs:
           bash ../scripts/generate-certificate.sh
           mv certificate.pfx dev-certificate.pfx
 
+      - name: Generate certificate for the fake GitHub
+        run: scripts/prepare-e2e.sh
+
       - name: Map local.factorio.tech hostnames to localhost
         run: |
           echo "127.0.0.1 local.factorio.tech api.local.factorio.tech identity.local.factorio.tech" \
