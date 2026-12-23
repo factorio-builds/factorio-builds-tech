@@ -103,6 +103,16 @@ describe("pasting a blueprint string", () => {
     expect(button("Continue")).toBeDisabled()
   })
 
+  it.each(["upgrade_planner", "deconstruction_planner"])(
+    "explains that a %s can't be published",
+    async (type) => {
+      await paste(encode({ [type]: { item: type, settings: {} } }))
+
+      expect(screen.getByRole("alert")).toHaveTextContent(/not planners/)
+      expect(button("Continue")).toBeDisabled()
+    }
+  )
+
   it("describes a single blueprint", async () => {
     await paste(single)
 
