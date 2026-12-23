@@ -185,10 +185,15 @@ public class Startup
 
     public void Configure(IApplicationBuilder app, IWebHostEnvironment env)
     {
-        app.UseForwardedHeaders(new ForwardedHeadersOptions
+        // The app is only reachable through a reverse proxy, whose address isn't known in advance.
+        // Headers from proxies that aren't listed are ignored, unless both lists are empty.
+        var forwardedHeaders = new ForwardedHeadersOptions
         {
             ForwardedHeaders = ForwardedHeaders.XForwardedProto,
-        });
+        };
+        forwardedHeaders.KnownIPNetworks.Clear();
+        forwardedHeaders.KnownProxies.Clear();
+        app.UseForwardedHeaders(forwardedHeaders);
 
         if (!env.IsProduction())
         {
