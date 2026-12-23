@@ -1,9 +1,7 @@
-using DotNet.Testcontainers.Builders;
-using DotNet.Testcontainers.Configurations;
-using DotNet.Testcontainers.Containers;
 using FactorioTech.Core.Data;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using Testcontainers.PostgreSql;
 using Xunit;
 
 namespace FactorioTech.Tests.Helpers;
@@ -14,13 +12,7 @@ namespace FactorioTech.Tests.Helpers;
 /// </summary>
 public sealed class TestDatabase : IAsyncLifetime
 {
-    private readonly PostgreSqlTestcontainer container = new TestcontainersBuilder<PostgreSqlTestcontainer>()
-        .WithDatabase(new PostgreSqlTestcontainerConfiguration("postgres:latest")
-        {
-            Database = "postgres",
-            Username = "postgres",
-            Password = "postgres",
-        }).Build();
+    private readonly PostgreSqlContainer container = new PostgreSqlBuilder("postgres:latest").Build();
 
     public async Task InitializeAsync() => await container.StartAsync();
 
@@ -31,7 +23,7 @@ public sealed class TestDatabase : IAsyncLifetime
     /// </summary>
     public async Task<string> Create()
     {
-        var connectionString = new NpgsqlConnectionStringBuilder(container.ConnectionString)
+        var connectionString = new NpgsqlConnectionStringBuilder(container.GetConnectionString())
         {
             Database = $"test-{Guid.NewGuid()}",
         }.ToString();

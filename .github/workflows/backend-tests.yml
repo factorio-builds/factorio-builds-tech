@@ -30,7 +30,6 @@ jobs:
 
       - uses: actions/setup-dotnet@v6
         with:
-          # not the newest SDK on the runner: its C# version breaks EF Core 6 queries
           global-json-file: backend/global.json
 
       - uses: actions/cache@v6

@@ -52,7 +52,7 @@ public class IdentityFixture : IAsyncLifetime
         factory = new WebApplicationFactory<FactorioTech.Identity.Program>().WithWebHostBuilder(builder =>
         {
             builder.UseEnvironment("Test");
-            builder.ConfigureAppConfiguration(config => config.AddInMemoryCollection(new Dictionary<string, string>
+            builder.ConfigureAppConfiguration(config => config.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["ConnectionStrings:Postgres"] = connectionString,
                 ["OAuthProviders:GitHub:ClientId"] = "test",

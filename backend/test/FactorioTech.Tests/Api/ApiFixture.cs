@@ -4,7 +4,7 @@ using DotNet.Testcontainers.Containers;
 using FactorioTech.Core.Data;
 using FactorioTech.Core.Domain;
 using FactorioTech.Tests.Helpers;
-using IdentityModel;
+using Duende.IdentityModel;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -45,7 +45,7 @@ public class ApiFixture : IAsyncLifetime
     private readonly TestDatabase database = new();
 
     private string connectionString = null!;
-    private TestcontainersContainer azurite = null!;
+    private IContainer azurite = null!;
     private WebApplicationFactory<FactorioTech.Api.Program> factory = null!;
 
     public FakeHttpMessageHandler Renderer { get; } = new();
@@ -54,12 +54,11 @@ public class ApiFixture : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        azurite = new TestcontainersBuilder<TestcontainersContainer>()
-            .WithImage("mcr.microsoft.com/azure-storage/azurite")
+        azurite = new ContainerBuilder("mcr.microsoft.com/azure-storage/azurite")
             .WithCommand("azurite-blob", "--blobHost", "0.0.0.0", "--skipApiVersionCheck")
             .WithPortBinding(10000, true)
             // the image has no bash, which UntilPortIsAvailable needs
-            .WithWaitStrategy(Wait.ForUnixContainer().UntilCommandIsCompleted("nc -z 127.0.0.1 10000"))
+            .WithWaitStrategy(Wait.ForUnixContainer().UntilCommandIsCompleted("nc", "-z", "127.0.0.1", "10000"))
             .Build();
 
         await Task.WhenAll(database.InitializeAsync(), azurite.StartAsync());
@@ -73,7 +72,7 @@ public class ApiFixture : IAsyncLifetime
         {
             // any other environment downloads and imports the development data on startup
             builder.UseEnvironment("Production");
-            builder.ConfigureAppConfiguration(config => config.AddInMemoryCollection(new Dictionary<string, string>
+            builder.ConfigureAppConfiguration(config => config.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["ConnectionStrings:Postgres"] = connectionString,
                 ["ConnectionStrings:Storage"] =
