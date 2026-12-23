@@ -1,0 +1,43 @@
+name: backend-tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend-tests.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-tests-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          # not the newest SDK on the runner: its C# version breaks EF Core 6 queries
+          global-json-file: backend/global.json
+
+      - name: Test
+        # includes the tests that start PostgreSQL and Azurite containers
+        run: |
+          dotnet test --configuration Release --results-directory coverage \
+            --collect "XPlat Code Coverage" \
+            -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.ExcludeByFile="**/Migrations/*.cs"
+
+      - name: Report coverage
+        run: |
+          rate=$(grep -ohm1 '<coverage line-rate="[0-9.]*"' coverage/*/coverage.cobertura.xml | grep -o '[0-9.]*')
+          echo "Backend tests cover **$(awk "BEGIN { printf \"%.1f\", $rate * 100 }")%** of lines" >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,348 @@
+using FactorioTech.Core.Domain;
+using FactorioTech.Identity;
+using FluentAssertions;
+using IdentityModel;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Extensions.DependencyInjection;
+using System.IdentityModel.Tokens.Jwt;
+using System.Net;
+using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Xunit;
+
+namespace FactorioTech.Tests.Identity;
+
+[Collection(IdentityCollection.Name)]
+[Trait("Type", "Slow")]
+public class LoginTests
+{
+    private const string CallbackUrl = "https://local.factorio.tech/api/auth/callback";
+
+    private readonly IdentityFixture identity;
+
+    public LoginTests(IdentityFixture identity) => this.identity = identity;
+
+    [Fact]
+    public async Task LocalLogin_ShouldOpenTheAccountPage()
+    {
+        var browser = await LogIn("alice");
+
+        browser.Path.Should().Be("/manage");
+        browser.Field("Input.UserName").Should().Be("alice");
+        browser.Field("Input.Email").Should().Be("AliceSmith@email.com");
+
+        await browser.Open("/login");
+        browser.Path.Should().Be("/manage", "the user is already logged in");
+    }
+
+    [Theory]
+    [InlineData("alice", "wrong")]
+    [InlineData("nobody", "Pass123$")]
+    [InlineData("alice", "")]
+    public async Task LocalLogin_ShouldRejectWrongCredentials(string username, string password)
+    {
+        var browser = await LogIn(username, password);
+
+        browser.Path.Should().Be("/login");
+        browser.Html.Should().Contain("Invalid login attempt.");
+        await browser.Open("/manage");
+        browser.Path.Should().Be("/login");
+    }
+
+    [Fact]
+    public async Task LocalLogin_ShouldReturnToThePageThatNeededIt()
+    {
+        var browser = identity.OpenBrowser();
+        await browser.Open("/manage/email");
+        browser.Path.Should().Be("/login");
+
+        await browser.Submit("Input.Username", Credentials("bob", DevDataSeeder.Password));
+
+        browser.Path.Should().Be("/manage/email");
+    }
+
+    [Fact]
+    public async Task Logout_ShouldEndTheSession()
+    {
+        var browser = await LogIn("alice");
+
+        await browser.Open("/logout");
+        browser.Html.Should().Contain("You have successfully logged out");
+
+        await browser.Open("/manage");
+        browser.Path.Should().Be("/login");
+    }
+
+    /// <summary>
+    ///     The same requests that the website makes when someone logs in and out.
+    /// </summary>
+    [Fact]
+    public async Task WebsiteLogin_ShouldIssueTokensAndEndTheSession()
+    {
+        var browser = identity.OpenBrowser();
+        var verifier = CryptoRandom.CreateUniqueId();
+        await browser.Open(AuthorizeUrl("openid profile email offline_access", verifier));
+        browser.Path.Should().Be("/login");
+
+        await browser.Submit("Input.Username", Credentials("alice", DevDataSeeder.Password));
+
+        browser.Url.ToString().Should().StartWith(CallbackUrl);
+        var callback = QueryHelpers.ParseQuery(browser.Url.Query);
+        callback["state"].ToString().Should().Be("the-state");
+
+        var response = await identity.OpenBrowser().Post("https://identity.test/connect/token", new Dictionary<string, string>
+        {
+            ["grant_type"] = "authorization_code",
+            ["code"] = callback["code"],
+            ["redirect_uri"] = CallbackUrl,
+            ["code_verifier"] = verifier,
+            ["client_id"] = "frontend",
+            ["client_secret"] = "511536EF-F270-4058-80CA-1C89C192F69A",
+        });
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var tokens = await response.Content.ReadFromJsonAsync<JsonElement>();
+
+        tokens.GetProperty("refresh_token").GetString().Should().NotBeEmpty();
+        var idToken = tokens.GetProperty("id_token").GetString()!;
+        foreach (var token in new[] { idToken, tokens.GetProperty("access_token").GetString()! })
+        {
+            var claims = new JwtSecurityTokenHandler().ReadJwtToken(token).Claims.ToLookup(c => c.Type, c => c.Value);
+            claims["username"].Should().Equal("alice");
+            claims["role"].Should().Equal(Role.Administrator);
+        }
+
+        await browser.Open("https://identity.test/connect/endsession"
+            + $"?id_token_hint={idToken}&post_logout_redirect_uri={Uri.EscapeDataString("https://local.factorio.tech")}");
+        browser.Url.Host.Should().Be("local.factorio.tech");
+        await browser.Open("https://identity.test/manage");
+        browser.Path.Should().Be("/login");
+    }
+
+    [Fact]
+    public async Task WebsiteLogin_ShouldRejectOtherRedirectUris()
+    {
+        var browser = identity.OpenBrowser();
+
+        await browser.Open(AuthorizeUrl("openid", CryptoRandom.CreateUniqueId())
+            .Replace("local.factorio.tech", "evil.example"));
+
+        browser.Path.Should().Be("/errors/500");
+    }
+
+    [Fact]
+    public async Task GitHubLogin_ShouldRegisterOnceAndThenLogIn()
+    {
+        identity.GitHubUser = (1001, "octocat", "The Octocat", "octocat@example.com");
+        var browser = await LogInWithGitHub();
+
+        browser.Path.Should().Be("/externallogin");
+        browser.Field("Input.UserName").Should().Be("octocat");
+        browser.Field("Input.DisplayName").Should().Be("The Octocat");
+        browser.Field("Input.Email").Should().Be("octocat@example.com");
+        await browser.Submit("Register");
+        browser.Path.Should().Be("/manage");
+        browser.Field("Input.UserName").Should().Be("octocat");
+
+        browser = await LogInWithGitHub();
+        browser.Path.Should().Be("/manage", "the account exists now");
+    }
+
+    [Theory]
+    [InlineData("alice", "is already taken")]
+    [InlineData("admin", "must not match any of the blocked terms")]
+    [InlineData("no spaces", "must match the regular expression")]
+    [InlineData("ab", "minimum length of 3")]
+    public async Task GitHubLogin_ShouldAskForAnotherUsername(string username, string message)
+    {
+        identity.GitHubUser = (Random.Shared.Next(), "someone", "Someone", $"{Guid.NewGuid()}@example.com");
+        var browser = await LogInWithGitHub();
+
+        await browser.Submit("Register", new Dictionary<string, string> { ["Input.UserName"] = username });
+
+        browser.Path.Should().Be("/externallogin");
+        browser.Html.Should().Contain(message);
+    }
+
+    [Fact]
+    public async Task GitHubLogin_ShouldReturnToTheLoginPage_WhenItIsCancelled()
+    {
+        var browser = identity.OpenBrowser();
+
+        await browser.Open("/externallogin?handler=Callback&remoteError=access_denied");
+        browser.Path.Should().Be("/login");
+
+        await browser.Open("/externallogin?handler=Callback");
+        browser.Path.Should().Be("/login");
+    }
+
+    [Fact(Skip = "Bug: CustomUserNamePolicy adds its errors to the shared IdentityResult.Success, so after "
+        + "one rejected name nobody can register or change their profile until the server restarts")]
+    public async Task UserManager_ShouldStillAcceptValidNames_AfterRejectingOne()
+    {
+        foreach (var invalid in new[] { "admin", "ab", "with space" })
+        {
+            (await CreateUser(invalid)).Succeeded.Should().BeFalse(invalid);
+        }
+
+        (await CreateUser("valid-name")).Succeeded.Should().BeTrue();
+    }
+
+    [Fact(Skip = "Bug: the blocklist is searched as text, so parts of a blocked name are rejected too")]
+    public async Task UserManager_ShouldAcceptPartsOfBlockedNames()
+    {
+        // "administrator" is blocked
+        (await CreateUser("minis")).Succeeded.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ManageProfile_ShouldChangeTheDisplayName()
+    {
+        var browser = await Register("renamer");
+
+        await browser.Submit("Save", new Dictionary<string, string> { ["Input.DisplayName"] = "New name" });
+
+        browser.Html.Should().Contain("Your profile has been updated");
+        browser.Field("Input.DisplayName").Should().Be("New name");
+
+        await browser.Submit("Save", new Dictionary<string, string> { ["Input.DisplayName"] = "ab" });
+        browser.Html.Should().Contain("minimum length of 3");
+    }
+
+    [Fact]
+    public async Task ManageEmail_ShouldConfirmTheRequest()
+    {
+        var browser = await Register("mailer");
+        await browser.Open("/manage/email");
+
+        await browser.Submit("Change email", new Dictionary<string, string> { ["Input.NewEmail"] = "new@example.com" });
+        browser.Html.Should().Contain("Confirmation link to change email sent");
+
+        await browser.Submit("Change email");
+        browser.Html.Should().Contain("Your email is unchanged");
+
+        await browser.Submit("Change email", new Dictionary<string, string> { ["Input.NewEmail"] = "invalid" });
+        browser.Html.Should().Contain("not a valid e-mail address");
+    }
+
+    [Fact]
+    public async Task ConfirmEmail_ShouldAcceptTheTokenOfTheUser()
+    {
+        var browser = await Register("confirmer");
+        string id, code, changeCode;
+        using (var scope = identity.Services.CreateScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
+            var user = await users.FindByNameAsync("confirmer");
+            id = user.Id.ToString();
+            code = Encode(await users.GenerateEmailConfirmationTokenAsync(user));
+            changeCode = Encode(await users.GenerateChangeEmailTokenAsync(user, "changed@example.com"));
+        }
+
+        await browser.Open($"/confirmemail?userId={id}&code={Encode("wrong")}");
+        browser.Html.Should().Contain("Error confirming your email");
+        await browser.Open($"/confirmemail?userId={id}&code={code}");
+        browser.Html.Should().Contain("Thank you for confirming your email");
+
+        // tokens of the first confirmation stay valid, because it doesn't change the security stamp
+        await browser.Open($"/confirmemailchange?userId={id}&email=other@example.com&code={changeCode}");
+        browser.Html.Should().Contain("Error changing email");
+        await browser.Open($"/confirmemailchange?userId={id}&email=changed@example.com&code={changeCode}");
+        browser.Html.Should().Contain("Thank you for confirming your email change");
+        browser.Field("Input.NewEmail").Should().Be("changed@example.com");
+
+        await browser.Open($"/confirmemail?userId={Guid.NewGuid()}&code={code}");
+        browser.Status.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task ManageExternalLogins_ShouldLinkAndRemoveGitHub()
+    {
+        var browser = await LogIn("bob");
+        identity.GitHubUser = (2002, "bob-on-github", "Bob", "bob@example.com");
+        await browser.Open("/manage/externallogins");
+
+        await browser.Submit("GitHub");
+        await ReturnFromGitHub(browser);
+        browser.Html.Should().Contain("The external login was added");
+
+        await browser.Submit("Remove");
+        browser.Html.Should().Contain("The external login was removed");
+    }
+
+    [Theory]
+    [InlineData("/errors/403")]
+    [InlineData("/errors/404")]
+    [InlineData("/errors/500")]
+    public async Task ErrorPages_ShouldRender(string url)
+    {
+        var browser = identity.OpenBrowser();
+
+        await browser.Open(url);
+
+        browser.Status.Should().Be(HttpStatusCode.OK);
+        browser.Html.Should().Contain("<h1");
+    }
+
+    private async Task<IdentityResult> CreateUser(string username)
+    {
+        using var scope = identity.Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
+        return await users.CreateAsync(new User { UserName = username, Email = $"{Guid.NewGuid()}@example.com" });
+    }
+
+    private async Task<Browser> LogIn(string username, string? password = null)
+    {
+        var browser = identity.OpenBrowser();
+        await browser.Open("/login");
+        await browser.Submit("Input.Username", Credentials(username, password ?? DevDataSeeder.Password));
+        return browser;
+    }
+
+    private async Task<Browser> LogInWithGitHub()
+    {
+        var browser = identity.OpenBrowser();
+        await browser.Open("/login");
+        await browser.Submit("GitHub");
+        await ReturnFromGitHub(browser);
+        return browser;
+    }
+
+    private static async Task ReturnFromGitHub(Browser browser)
+    {
+        browser.Url.Host.Should().Be("github.com");
+        var state = QueryHelpers.ParseQuery(browser.Url.Query)["state"].ToString();
+        await browser.Open($"https://identity.test/signin-github?code=code&state={Uri.EscapeDataString(state)}");
+    }
+
+    private async Task<Browser> Register(string username)
+    {
+        identity.GitHubUser = (Random.Shared.Next(), username, username, $"{username}@example.com");
+        var browser = await LogInWithGitHub();
+        await browser.Submit("Register");
+        browser.Path.Should().Be("/manage");
+        return browser;
+    }
+
+    private static Dictionary<string, string> Credentials(string username, string password) => new()
+    {
+        ["Input.Username"] = username,
+        ["Input.Password"] = password,
+    };
+
+    private static string Encode(string token) => WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
+
+    private static string AuthorizeUrl(string scope, string verifier) =>
+        QueryHelpers.AddQueryString("https://identity.test/connect/authorize", new Dictionary<string, string?>
+        {
+            ["client_id"] = "frontend",
+            ["redirect_uri"] = CallbackUrl,
+            ["response_type"] = "code",
+            ["scope"] = scope,
+            ["state"] = "the-state",
+            ["code_challenge"] = WebEncoders.Base64UrlEncode(SHA256.HashData(Encoding.ASCII.GetBytes(verifier))),
+            ["code_challenge_method"] = "S256",
+        });
+}
