@@ -97,6 +97,8 @@ describe("login", () => {
       client_id: serverRuntimeConfig.clientId,
       response_type: "code",
       redirect_uri: `${publicRuntimeConfig.webUrl}/api/auth/callback`,
+      // the scopes that the identity server knows, it rejects others
+      scope: "openid profile email offline_access",
       code_challenge: expect.any(String),
       code_challenge_method: "S256",
       state: expect.any(String),
