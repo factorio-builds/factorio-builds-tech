@@ -32,8 +32,8 @@ const useImage = (src?: string) => {
     image.onload = handleLoad
 
     return () => {
-      image.removeEventListener("error", handleError)
-      image.removeEventListener("load", handleLoad)
+      image.onerror = null
+      image.onload = null
     }
   }, [src])
 

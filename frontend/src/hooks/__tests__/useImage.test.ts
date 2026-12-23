@@ -1,5 +1,4 @@
 import { act, renderHook, waitFor } from "@testing-library/react"
-import { knownBug } from "../../test/knownBug"
 import { stubImage } from "../../test/stubImage"
 import useImage from "../useImage"
 
@@ -41,7 +40,7 @@ describe("useImage", () => {
     )
   })
 
-  it("ignores the previous image after the source changes", async () => {
+  it("ignores the previous image after the source changes", () => {
     const { instances } = stubImage({ outcome: "pending" })
     const { result, rerender } = renderHook(({ src }) => useImage(src), {
       initialProps: { src: "/a.png" },
@@ -53,9 +52,6 @@ describe("useImage", () => {
 
     rerender({ src: "/c.png" })
     act(() => instances[1].settle("load"))
-    await knownBug(
-      "the cleanup does not remove handlers that were set through onload",
-      () => expect(result.current.loaded).toBe(false)
-    )
+    expect(result.current.loaded).toBe(false)
   })
 })
