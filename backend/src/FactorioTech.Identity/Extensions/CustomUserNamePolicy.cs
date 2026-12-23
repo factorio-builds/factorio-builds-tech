@@ -10,9 +10,10 @@ public class CustomUserNamePolicy : UserValidator<User>
     public override async Task<IdentityResult> ValidateAsync(UserManager<User> userManager, User user)
     {
         var result = await base.ValidateAsync(userManager, user);
-        var errors = result.Errors as List<IdentityError> ?? result.Errors.ToList();
+        // always a copy: IdentityResult.Success is shared, and so is its list of errors
+        var errors = result.Errors.ToList();
 
-        if (AppConfig.Policies.Slug.Blocklist.Contains(user.UserName.ToLowerInvariant()))
+        if (AppConfig.Policies.Slug.Blocklist.Split(",").Contains(user.UserName.ToLowerInvariant()))
         {
             errors.Add(new IdentityError
             {

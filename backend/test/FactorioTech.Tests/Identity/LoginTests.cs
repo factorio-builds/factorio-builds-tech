@@ -176,9 +176,7 @@ public class LoginTests
         browser.Path.Should().Be("/login");
     }
 
-    // Skipped instead of wrapped in KnownBug: running them would break the other tests of the process.
-    [Fact(Skip = "Bug: CustomUserNamePolicy adds its errors to the shared IdentityResult.Success, so after "
-        + "one rejected name nobody can register or change their profile until the server restarts")]
+    [Fact]
     public async Task UserManager_ShouldStillAcceptValidNames_AfterRejectingOne()
     {
         foreach (var invalid in new[] { "admin", "ab", "with space" })
@@ -189,7 +187,7 @@ public class LoginTests
         (await CreateUser("valid-name")).Succeeded.Should().BeTrue();
     }
 
-    [Fact(Skip = "Bug: the blocklist is searched as text, so parts of a blocked name are rejected too")]
+    [Fact]
     public async Task UserManager_ShouldAcceptPartsOfBlockedNames()
     {
         // "administrator" is blocked
