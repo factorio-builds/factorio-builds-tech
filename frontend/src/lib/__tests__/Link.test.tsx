@@ -42,6 +42,22 @@ describe("Link", () => {
     }
   )
 
+  it("leaves server routes to the browser", async () => {
+    const { user } = await renderWithProviders(
+      <Link href="/api/auth/login">login</Link>
+    )
+    let isHandledByRouter: boolean | undefined
+    const onClick = (event: MouseEvent) => {
+      isHandledByRouter = event.defaultPrevented
+      event.preventDefault() // jsdom can't load pages
+    }
+    window.addEventListener("click", onClick, { once: true })
+
+    await user.click(screen.getByRole("link"))
+
+    expect(isHandledByRouter).toBe(false)
+  })
+
   it("merges a nested anchor instead of nesting two", async () => {
     await renderWithProviders(
       <Link href="/">
