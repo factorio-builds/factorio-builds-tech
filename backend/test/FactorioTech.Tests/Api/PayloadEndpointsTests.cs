@@ -159,6 +159,18 @@ public class PayloadEndpointsTests
     }
 
     [Fact]
+    public async Task Rendering_ShouldBeScaledDown_WhenItIsTooLarge()
+    {
+        api.RendererReturns(TestImage.Png(2880, 1000));
+        var (client, _) = await api.CreateUser();
+        var hash = await client.CreatePayload();
+
+        var image = Image.Load(await client.GetByteArrayAsync($"/images/renderings/{hash}"));
+
+        image.Size().Should().Be(new Size(1440, 500));
+    }
+
+    [Fact]
     public async Task Rendering_ShouldBeResizedOnRequest()
     {
         api.RendererReturns(TestImage.Png(400, 200));
