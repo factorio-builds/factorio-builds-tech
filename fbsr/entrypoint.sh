@@ -22,9 +22,7 @@ cd "${FBSR_DATA}"
 
 fbsr() {
     # Always run from $FBSR_DATA so config.json + profiles/ resolve there.
-    # -q to silence Maven's transitive download chatter; the FBSR app itself
-    # logs via slf4j to stdout.
-    mvn -q -B -f "${FBSR_HOME}/pom.xml" -o exec:java -Dexec.args="$*"
+    java -cp "${FBSR_HOME}/classes:${FBSR_HOME}/lib/*" com.demod.fbsr.FBSRMain "$@"
 }
 
 write_initial_config() {
@@ -79,4 +77,4 @@ if needs_build; then
 fi
 
 echo ">>> fbsr: starting bot (Web API on :${WEBAPI_PORT})"
-exec mvn -q -B -f "${FBSR_HOME}/pom.xml" -o exec:java -Dexec.args="bot-run ${PROFILE}"
+exec java -cp "${FBSR_HOME}/classes:${FBSR_HOME}/lib/*" com.demod.fbsr.FBSRMain bot-run "${PROFILE}"
