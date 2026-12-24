@@ -8,7 +8,7 @@ The image builds upstream FBSR at container build time and runs `bot-run` with t
 
 The first time the `fbsr-data` volume is empty, the container builds a profile from scratch. This requires:
 
-- **A Factorio install** mounted into the container (the same `.local/volumes/factorio` mount the project has always used, but it must be **read-write** now because FBSR shells out to the Factorio binary to dump `data.raw`).
+- **A Factorio install with a Linux x64 binary**, mounted read-write at `.local/volumes/factorio`. FBSR runs `bin/x64/factorio` to dump `data.raw`, and reads the sprites from `data/`. The Linux download from factorio.com has both. The headless download has no sprites; the `data/` folder of a Steam install (tested with the macOS one) works when combined with the `bin/` of the headless download of the same version.
 
 Mod portal credentials are not needed: the vanilla profile (base game and Space Age) only uses files from the install.
 
