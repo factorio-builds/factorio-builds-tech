@@ -4,6 +4,9 @@ updates:
     directory: "/"
     schedule:
       interval: "daily"
+    groups:
+      actions:
+        patterns: ["*"]
 
   # infrastructure
   - package-ecosystem: "terraform"
@@ -30,6 +33,9 @@ updates:
     directory: "/backend/"
     schedule:
       interval: "daily"
+    groups:
+      minor-and-patch:
+        update-types: ["minor", "patch"]
 
   # fbsr
   - package-ecosystem: "docker"
