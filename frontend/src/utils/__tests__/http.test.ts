@@ -18,7 +18,7 @@ describe("http", () => {
     })
 
     expect(res).toEqual({ data: { ok: true }, status: 200 })
-    expect(search).toBe("?q=iron%20%26%20steel")
+    expect(search).toBe("?q=iron+%26+steel")
   })
 
   it("repeats the name for each value of a list, as the API expects", async () => {
