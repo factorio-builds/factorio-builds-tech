@@ -42,7 +42,7 @@ jobs:
         working-directory: ./frontend
 
       - name: Restore Next.js build cache
-        uses: actions/cache@v3
+        uses: actions/cache@v6
         with:
           path: frontend/.next/cache
           key: ${{ runner.os }}-frontend-stats-nextcache-${{ hashFiles('frontend/package-lock.json') }}
