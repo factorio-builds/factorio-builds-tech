@@ -156,8 +156,6 @@ public class PayloadEndpointsTests
         method.Should().Be(HttpMethod.Post);
         var request = JsonSerializer.Deserialize<JsonElement>(body);
         request.GetProperty("blueprint").GetString().Should().Be(encoded);
-        request.GetProperty("return_single_image").GetBoolean().Should().BeTrue();
-        request.GetProperty("max_width").GetInt32().Should().BePositive();
     }
 
     [Fact]

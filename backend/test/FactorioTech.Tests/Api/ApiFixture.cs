@@ -122,7 +122,7 @@ public class ApiFixture : IAsyncLifetime
 
     public void RendererReturns(byte[] image) => Renderer.Respond = _ => new HttpResponseMessage(HttpStatusCode.OK)
     {
-        Content = new ByteArrayContent(image),
+        Content = new ByteArrayContent(image) { Headers = { ContentType = new MediaTypeHeaderValue("image/png") } },
     };
 
     private string CreateToken(User user, IEnumerable<string> roles)
