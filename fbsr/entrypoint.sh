@@ -5,8 +5,6 @@ set -euo pipefail
 #
 # Required env (only on the FIRST start of a fresh ${FBSR_DATA} volume):
 #   FACTORIO_INSTALL    — path to a Factorio install root (must contain bin/, data/)
-#   MODPORTAL_USERNAME  — Factorio mod portal account (downloads space-age, quality, …)
-#   MODPORTAL_PASSWORD  — mod portal password
 #
 # Optional:
 #   FBSR_WEBAPI_PORT    — defaults to 8080
@@ -26,6 +24,8 @@ fbsr() {
 }
 
 write_initial_config() {
+    # Upstream requires mod portal credentials to be set, but only uses them to
+    # download third-party mods. The vanilla profile has none.
     cat > "${FBSR_DATA}/config.json" <<EOF
 {
     "discord": { "enabled": false },
@@ -45,8 +45,8 @@ write_initial_config() {
         "executable": ""
     },
     "modportal": {
-        "username": "${MODPORTAL_USERNAME:-}",
-        "password": "${MODPORTAL_PASSWORD:-}"
+        "username": "${MODPORTAL_USERNAME:-unused}",
+        "password": "${MODPORTAL_PASSWORD:-unused}"
     }
 }
 EOF
@@ -62,8 +62,6 @@ needs_build() {
 if [[ ! -f "${FBSR_DATA}/config.json" ]]; then
     echo ">>> fbsr: first run on this volume — writing config.json"
     : "${FACTORIO_INSTALL:?FACTORIO_INSTALL must be set on first run (path to factorio install root)}"
-    : "${MODPORTAL_USERNAME:?MODPORTAL_USERNAME must be set on first run}"
-    : "${MODPORTAL_PASSWORD:?MODPORTAL_PASSWORD must be set on first run}"
     write_initial_config
 fi
 
