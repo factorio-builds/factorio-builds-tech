@@ -9,8 +9,11 @@ The image builds upstream FBSR at container build time and runs `bot-run` with t
 The first time the `fbsr-data` volume is empty, the container builds a profile from scratch. This requires:
 
 - **A Factorio install with a Linux x64 binary**, mounted read-write at `.local/volumes/factorio`. FBSR runs `bin/x64/factorio` to dump `data.raw`, and reads the sprites from `data/`. The Linux download from factorio.com has both. The headless download has no sprites; the `data/` folder of a Steam install (tested with the macOS one) works when combined with the `bin/` of the headless download of the same version.
+- **Memory**: the asset build uses a 5 GB heap by default (`FBSR_BUILD_HEAP`). Docker Desktop's VM needs more than that, or the build is killed.
 
 Mod portal credentials are not needed: the vanilla profile (base game and Space Age) only uses files from the install.
+
+The image runs as `linux/amd64`, because the bundled WebP encoder has no arm64 Linux build. On Apple Silicon it's emulated, which makes the asset build slower.
 
 After the first build, the resulting `profiles/`, `build/`, and `assets/` directories live in the `fbsr-data` named volume and subsequent boots skip straight to `bot-run`.
 
@@ -29,6 +32,7 @@ After the first build, the resulting `profiles/`, `build/`, and `assets/` direct
 - `Dockerfile` — multi-stage build, pins three upstream repos via `ARG`s (see `FBSR_REF`, `FDW_REF`, `DCBA_REF`).
 - `entrypoint.sh` — writes `config.json` on first boot, runs `profile-default-vanilla` + `build`, then `bot-run`.
 - `patches/` — Factorio 2.1 support that isn't merged upstream: `0001` is [PR #169](https://github.com/demodude4u/Factorio-FBSR/pull/169) (the recycler moved to its own mod), `0002` is [PR #172](https://github.com/demodude4u/Factorio-FBSR/pull/172) (built-in mods depend on each other). Drop a patch once `FBSR_REF` contains it.
+- `smoke-test.sh` — renders a small blueprint and checks that a PNG comes back.
 
 ## Bumping upstream
 
