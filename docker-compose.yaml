@@ -118,6 +118,8 @@ services:
       - fbsr
 
   fbsr:
+    # the bundled WebP encoder has no arm64 Linux build
+    platform: linux/amd64
     build:
       context: fbsr
     ports:
