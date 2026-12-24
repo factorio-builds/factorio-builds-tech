@@ -4,10 +4,6 @@ updates:
     directory: "/"
     schedule:
       interval: "daily"
-  - package-ecosystem: "gitsubmodule"
-    directory: "/"
-    schedule:
-      interval: "daily"
 
   # infrastructure
   - package-ecosystem: "terraform"
@@ -35,12 +31,8 @@ updates:
     schedule:
       interval: "daily"
 
-  # fbsr-wrapper
+  # fbsr
   - package-ecosystem: "docker"
-    directory: "/fbsr-wrapper/"
+    directory: "/fbsr/"
     schedule:
       interval: "daily"
-  - package-ecosystem: "maven"
-    directory: "/fbsr-wrapper/"
-    schedule:
-      interval: "weekly"
