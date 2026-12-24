@@ -33,6 +33,10 @@ RUN set -eu; \
 COPY patches /src/patches
 RUN git -C Factorio-FBSR apply --verbose /src/patches/*.patch
 
+# Maven Central rate limits CI runners now and then. Maven's default of 3 retries
+# gives up after 30 seconds, 8 retries last 3 minutes.
+ENV MAVEN_ARGS="-Daether.connector.http.retryHandler.count=8"
+
 # Build order: DCBA → FDW → FBSR (FBSR depends on the other two as SNAPSHOTs).
 RUN --mount=type=cache,target=/root/.m2 \
     mvn -q -B -DskipTests install -f Discord-Core-Bot-Apple/DiscordCoreBotApple/pom.xml \
