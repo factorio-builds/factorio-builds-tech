@@ -29,6 +29,10 @@ RUN set -eu; \
     checkout Java-Factorio-Data-Wrapper "${FDW_REF}"; \
     checkout Factorio-FBSR "${FBSR_REF}"
 
+# Factorio 2.1 support that isn't merged upstream yet, see README.md
+COPY patches /src/patches
+RUN git -C Factorio-FBSR apply --verbose /src/patches/*.patch
+
 # Build order: DCBA → FDW → FBSR (FBSR depends on the other two as SNAPSHOTs).
 RUN --mount=type=cache,target=/root/.m2 \
     mvn -q -B -DskipTests install -f Discord-Core-Bot-Apple/DiscordCoreBotApple/pom.xml \

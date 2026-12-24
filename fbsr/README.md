@@ -28,6 +28,7 @@ After the first build, the resulting `profiles/`, `build/`, and `assets/` direct
 
 - `Dockerfile` — multi-stage build, pins three upstream repos via `ARG`s (see `FBSR_REF`, `FDW_REF`, `DCBA_REF`).
 - `entrypoint.sh` — writes `config.json` on first boot, runs `profile-default-vanilla` + `build`, then `bot-run`.
+- `patches/` — Factorio 2.1 support that isn't merged upstream: `0001` is [PR #169](https://github.com/demodude4u/Factorio-FBSR/pull/169) (the recycler moved to its own mod), `0002` is [PR #172](https://github.com/demodude4u/Factorio-FBSR/pull/172) (built-in mods depend on each other). Drop a patch once `FBSR_REF` contains it.
 
 ## Bumping upstream
 
