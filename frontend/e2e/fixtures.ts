@@ -15,6 +15,17 @@ export const fixtures = {
   },
 }
 
-export const test = base
+export const test = base.extend<{ failOnPageError: void }>({
+  // Uncaught errors, which include failed hydration in production builds.
+  failOnPageError: [
+    async ({ page }, use) => {
+      const errors: string[] = []
+      page.on("pageerror", (error) => errors.push(error.message))
+      await use()
+      expect(errors).toEqual([])
+    },
+    { auto: true },
+  ],
+})
 
 export { expect }
