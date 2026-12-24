@@ -1,4 +1,3 @@
-import qs from "qs"
 import { publicRuntimeConfig } from "./config"
 import type { IProblemDetails } from "../types/models"
 
@@ -31,10 +30,15 @@ function buildUrl(path: string, params?: Record<string, unknown>): string {
   const base = publicRuntimeConfig.apiUrl.replace(/\/$/, "")
   const url = path.startsWith("http") ? path : `${base}${path}`
   if (!params) return url
-  const search = qs.stringify(params, {
-    arrayFormat: "repeat",
-    skipNulls: true,
-  })
+  const searchParams = new URLSearchParams()
+  for (const [name, value] of Object.entries(params)) {
+    for (const item of Array.isArray(value) ? value : [value]) {
+      if (item !== undefined && item !== null) {
+        searchParams.append(name, String(item))
+      }
+    }
+  }
+  const search = searchParams.toString()
   return search ? `${url}?${search}` : url
 }
 
