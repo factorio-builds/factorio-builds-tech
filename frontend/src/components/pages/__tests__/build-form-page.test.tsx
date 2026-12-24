@@ -324,5 +324,8 @@ describe("editing a build", () => {
       "tags[0]": "/power/solar",
     })
     expect(forms[0]).not.toHaveProperty("slug")
+    expect(
+      Object.keys(forms[0]).filter((key) => key.startsWith("cover"))
+    ).toEqual([])
   })
 })
