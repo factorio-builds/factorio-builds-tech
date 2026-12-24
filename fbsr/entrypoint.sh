@@ -42,7 +42,7 @@ write_initial_config() {
     },
     "factorio": {
         "install": "${FACTORIO_INSTALL:-}",
-        "executable": ""
+        "executable": null
     },
     "modportal": {
         "username": "${MODPORTAL_USERNAME:-unused}",
