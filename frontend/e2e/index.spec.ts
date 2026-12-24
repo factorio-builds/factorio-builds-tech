@@ -17,4 +17,13 @@ test.describe("index (build list)", () => {
     await search.fill("reactor")
     await expect(search).toHaveValue("reactor")
   })
+
+  test("a search term with special characters doesn't fail", async ({ page }) => {
+    await page.goto("/")
+    const response = page.waitForResponse(
+      (res) => new URL(res.url()).searchParams.get("q") === "("
+    )
+    await page.getByPlaceholder("Search").fill("(")
+    expect((await response).status()).toEqual(200)
+  })
 })
