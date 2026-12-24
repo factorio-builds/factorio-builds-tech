@@ -6,9 +6,8 @@
 # - Pulls pre-built api/identity/web from GHCR instead of building from source.
 #   IMAGE_TAG defaults to "ci" (latest main); the e2e job overrides it to the
 #   version tag pushed by the same workflow run so we test the PR's images.
-# - Disables fbsr — runtime needs a Factorio install we can't ship to CI. The
-#   tested pages render text/metadata; <img> tags pointing at the rendering
-#   endpoint will 500 but don't fail the assertions.
+# - Replaces fbsr with a stand-in, because the renderer needs a Factorio install
+#   that we can't ship to CI.
 
 services:
   traefik:
@@ -55,13 +54,14 @@ services:
     build: !reset null
     image: ghcr.io/${IMAGE_REPO:-factorio-builds/factorio-builds-tech}/api:${IMAGE_TAG:-ci}
     pull_policy: always
-    # !override (not the default !merge) so fbsr — disabled below — is dropped
-    # from the union'd dependency list. Without this, Compose complains about
-    # an "undefined service fbsr".
-    depends_on: !override
-      - traefik
-      - postgres
-      - identity
 
   fbsr:
-    profiles: ["disabled"]
+    build: !reset null
+    platform: !reset null
+    image: node:22-alpine
+    command: node /app/server.mjs
+    ports: !reset []
+    environment: !reset {}
+    volumes: !override
+      - ./frontend/e2e/fake-fbsr/server.mjs:/app/server.mjs:ro
+      - ./frontend/public/apple-touch-icon.png:/app/rendering.png:ro
