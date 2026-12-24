@@ -262,7 +262,9 @@ jobs:
     needs:
       - build-and-push
       - e2e
-    if: ${{ github.ref == 'refs/heads/main' }}
+    # Off until there is somewhere to deploy to: the Azure credentials expired in
+    # May 2026. Set the repository variable DEPLOY_ENABLED to "true" to turn it on.
+    if: ${{ github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v2.3.4
