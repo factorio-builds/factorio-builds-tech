@@ -39,6 +39,12 @@ updates:
     groups:
       minor-and-patch:
         update-types: ["minor", "patch"]
+    ignore:
+      # these moved to commercial licenses
+      - dependency-name: "FluentAssertions"
+        versions: [">=8"]
+      - dependency-name: "SixLabors.*"
+        versions: [">=3"]
 
   # fbsr
   - package-ecosystem: "docker"
