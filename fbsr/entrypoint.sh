@@ -71,7 +71,7 @@ if needs_build; then
         fbsr profile-default-vanilla
     fi
     # Asset build can be heap-hungry. Override JAVA_TOOL_OPTIONS for this step.
-    JAVA_TOOL_OPTIONS="-Xmx${FBSR_BUILD_HEAP:-12g}" fbsr build "${PROFILE}"
+    JAVA_TOOL_OPTIONS="-Xmx${FBSR_BUILD_HEAP:-5g}" fbsr build "${PROFILE}"
 fi
 
 echo ">>> fbsr: starting bot (Web API on :${WEBAPI_PORT})"

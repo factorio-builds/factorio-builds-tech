@@ -21,7 +21,7 @@ After the first build, the resulting `profiles/`, `build/`, and `assets/` direct
 | `FACTORIO_INSTALL` | _(required on first run)_ | Path to Factorio install (typically `/mnt/factorio`) |
 | `FBSR_PROFILE` | `vanilla` | Profile name; must exist or be `vanilla` (auto-created) |
 | `FBSR_WEBAPI_PORT` | `8080` | Web API bind port |
-| `FBSR_BUILD_HEAP` | `12g` | `-Xmx` value for the one-time asset build |
+| `FBSR_BUILD_HEAP` | `5g` | `-Xmx` value for the one-time asset build |
 | `FBSR_FORCE_REBUILD` | unset | Set to `1` to regenerate the profile on next start |
 
 ## Layout
