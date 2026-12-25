@@ -1,7 +1,4 @@
-import { usePress } from "@react-aria/interactions"
-import cx from "classnames"
 import Link from "../../../lib/Link"
-import { useRouter } from "../../../lib/router"
 import { IThinBuild } from "../../../types/models"
 import BuildIcon from "../BuildIcon"
 import BuildImage from "../BuildImage"
@@ -35,23 +32,9 @@ function BuildCard({
   tabIndex,
   ...restProps
 }: IBuildCardProps): JSX.Element {
-  const router = useRouter()
-  const { pressProps, isPressed } = usePress({
-    onPress: () => {
-      router.prefetch(link)
-      router.push(link)
-    },
-  })
-
   return (
-    <Link href={link}>
-      <S.BuildCardWrapper
-        {...pressProps}
-        {...restProps}
-        role="button"
-        tabIndex={tabIndex}
-        className={cx({ "is-pressed": isPressed })}
-      >
+    <Link href={link} tabIndex={tabIndex}>
+      <S.BuildCardWrapper {...restProps}>
         <S.ImageWrapper>
           <BuildImage image={image} sizes={IMAGE_SIZES} />
         </S.ImageWrapper>

@@ -21,7 +21,7 @@ export const BuildCardWrapper = styled("div", {
     boxShadow: "0px 3px 10px rgba(0, 0, 0, 0.2)",
   },
 
-  "&.is-pressed": {
+  "&:active": {
     transform: "scale(1.02)",
   },
 })
