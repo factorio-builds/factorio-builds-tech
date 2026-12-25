@@ -37,6 +37,7 @@ public partial class ImageService
     private readonly ILogger<ImageService> logger;
     private readonly AppDbContext dbContext;
     private readonly FbsrClient fbsrClient;
+    private readonly RenderingQueue renderingQueue;
     private readonly BlobServiceClient blobServiceClient;
 
     public async Task<BlobClient?> GetCover(string imageId)
@@ -56,6 +57,11 @@ public partial class ImageService
         if (await blobClient.ExistsAsync())
             return blobClient;
 
+        return await renderingQueue.Run(hash, () => CreateRendering(hash, containerClient, blobClient));
+    }
+
+    private async Task<BlobClient?> CreateRendering(Hash hash, BlobContainerClient containerClient, BlobClient blobClient)
+    {
         await containerClient.CreateIfNotExistsAsync(PublicAccessType.Blob);
 
         var payload = await dbContext.Payloads.AsNoTracking()
@@ -90,8 +96,11 @@ public partial class ImageService
 
         try
         {
-            await using var imageData = await fbsrClient.FetchRendering(payload.Encoded);
-            using var image = await Image.LoadAsync(imageData);
+            using var timeout = new CancellationTokenSource(AppConfig.Rendering.Timeout);
+            using var request = await renderingQueue.EnterRequest(timeout.Token);
+            await using var imageData = await fbsrClient.FetchRendering(payload.Encoded, timeout.Token);
+            using var processing = await renderingQueue.EnterProcessing(timeout.Token);
+            using var image = await Image.LoadAsync(imageData, timeout.Token);
             using var processedImage = new MemoryStream();
 
             // upstream FBSR's web api has no size limit, so we have to scale down large blueprints ourselves

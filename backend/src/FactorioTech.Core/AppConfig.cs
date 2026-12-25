@@ -12,6 +12,16 @@ public class AppConfig
     {
         public const int MaxWidth = 1440;
         public const int MaxHeight = 1440;
+
+        // The renderer doesn't limit concurrent requests itself. More than one, so that a slow rendering
+        // doesn't hold up all others.
+        public const int MaxConcurrentRequests = 2;
+
+        // The renderer returns images of up to 37 megapixels, which take about 150 MB each once decoded.
+        public const int MaxConcurrentProcessing = 1;
+
+        // Includes the time spent waiting for other renderings
+        public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(100);
     }
 
     public static class Policies

@@ -173,6 +173,7 @@ public class Startup
             .SetCache<NullImageCache>();
 
         services.AddTransient<FbsrClient>();
+        services.AddSingleton<RenderingQueue>();
         services.AddTransient<BlueprintConverter>();
         services.AddTransient<BuildService>();
         services.AddTransient<FollowerService>();

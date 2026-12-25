@@ -176,6 +176,7 @@ The frontend's API client is generated from the Swagger spec, so accuracy matter
 | `SlugService` | Slug/username validation + availability check |
 | `BlueprintConverter` | Encode/decode Factorio blueprint strings |
 | `FbsrClient` | HTTP client for the `fbsr-wrapper` rendering service |
+| `RenderingQueue` | Singleton. Shares one rendering between concurrent requests, limits how many are created at once |
 | `TempCoverHandle` | RAII handle for the two-phase cover upload (uploaded to temp blob, then promoted on commit) |
 
 Add new business logic to a service. Controllers should not contain logic beyond request shaping, result switching, and view-model mapping.
