@@ -1,7 +1,10 @@
 import * as React from "react"
-import { useMemo } from "react"
-import { useMeasure } from "react-use"
-import { useDistributeToColumn } from "../../../hooks/useDistributeToColumn"
+import { useEffect, useRef, useState } from "react"
+import isEqual from "lodash/isEqual"
+import {
+  distributeToAnyColumnCount,
+  useDistributeToColumn,
+} from "../../../hooks/useDistributeToColumn"
 import { ESortDirection, ESortType } from "../../../types"
 import { IThinBuild } from "../../../types/models"
 import BuildCard from "../BuildCard"
@@ -17,63 +20,88 @@ interface IBuildCardListProps {
     type: ESortType
     direction: ESortDirection
   }
+  // fewer means less HTML, when the list is known to be narrow
+  maxPrerenderedCols?: number
 }
 
-const CARD_WIDTH = 300
-const COL_GUTTER = 16
+// extra wiggle room to account for card information
+const EXTRA_HEIGHT_PER_CARD = 100
+const PRERENDERED_ROWS = 3
+
+const getDataCols = (colCounts?: number[]) => colCounts?.join(" ")
+
+const getColCount = (width: number) =>
+  width === 0
+    ? 0
+    : Math.max(
+        Math.floor((width + S.COL_GUTTER) / (S.CARD_WIDTH + S.COL_GUTTER)),
+        1
+      )
 
 const BuildCardList: React.FC<IBuildCardListProps> = ({
   items,
   count,
   totalCount,
   sort,
+  maxPrerenderedCols = S.MAX_PRERENDERED_COLS,
 }) => {
-  const [ref, { width, height }] = useMeasure<HTMLDivElement>()
+  const ref = useRef<HTMLDivElement>(null)
+  // null until measured: on the server, and until the first effect
+  const [width, setWidth] = useState<number | null>(null)
+  const [height, setHeight] = useState(0)
+  const [tabOrder, setTabOrder] = useState<string[]>([])
 
-  const { colCount, colGutter, containerWidth } = useMemo<{
-    colCount: number
-    colGutter: number
-    containerWidth: number
-  }>(() => {
-    if (width === 0) {
-      return { colCount: 0, colGutter: COL_GUTTER, containerWidth: width }
+  // not a layout effect: the first cards are there already, so showing all of
+  // them can wait until React has made the page usable
+  useEffect(() => {
+    const element = ref.current as HTMLDivElement
+    const update = (rect: DOMRectReadOnly) => {
+      setWidth(rect.width)
+      setHeight(rect.height)
     }
 
-    const totalCardsWith =
-      width + COL_GUTTER - ((width + COL_GUTTER) % (CARD_WIDTH + COL_GUTTER))
-    const colCount = Math.floor(totalCardsWith / CARD_WIDTH)
+    update(element.getBoundingClientRect())
+    const observer = new ResizeObserver(([entry]) => update(entry.contentRect))
+    observer.observe(element)
 
-    return { colCount, colGutter: COL_GUTTER, containerWidth: width }
-  }, [width, height])
+    return () => observer.disconnect()
+  }, [])
 
-  const columns = useDistributeToColumn(
+  const colCount = getColCount(width ?? 0)
+  const measuredColumns = useDistributeToColumn(
     items,
     colCount,
-    containerWidth,
-    colGutter,
-    100 // extra wiggle room to account for card information
+    width ?? 0,
+    S.COL_GUTTER,
+    EXTRA_HEIGHT_PER_CARD
   )
+  const columns: { item: IThinBuild; colCounts?: number[] }[][] =
+    width === null
+      ? distributeToAnyColumnCount(
+          items,
+          maxPrerenderedCols,
+          PRERENDERED_ROWS,
+          S.CARD_WIDTH,
+          S.COL_GUTTER,
+          EXTRA_HEIGHT_PER_CARD
+        )
+      : measuredColumns.map((column) => column.map((item) => ({ item })))
 
-  const tabIndexes = useMemo(() => {
-    if (typeof window !== "undefined") {
-      return Array.from(document.querySelectorAll("[data-slug]"))
-        .reduce((acc, card) => {
-          const slug = card.getAttribute("data-slug") as string
-          const boundingRect = card.getBoundingClientRect()
-          return [
-            ...acc,
-            {
-              slug,
-              top: boundingRect.top,
-              left: boundingRect.left,
-            },
-          ]
-        }, [] as { slug: string; top: number; left: number }[])
-        .sort((a, b) => a.top - b.top)
-    }
+  useEffect(() => {
+    if (width === null) return
 
-    return []
-  }, [columns, items, containerWidth])
+    const slugs = Array.from(
+      (ref.current as HTMLDivElement).querySelectorAll("[data-slug]")
+    )
+      .map((card) => ({
+        slug: card.getAttribute("data-slug") as string,
+        top: card.getBoundingClientRect().top,
+      }))
+      .sort((a, b) => a.top - b.top)
+      .map(({ slug }) => slug)
+
+    setTabOrder((prev) => (isEqual(prev, slugs) ? prev : slugs))
+  }, [items, width, height])
 
   return (
     <S.BuildCardListWrapper>
@@ -86,21 +114,19 @@ const BuildCardList: React.FC<IBuildCardListProps> = ({
         style={
           {
             "--cols": colCount,
-            "--gutter": `${colGutter}px`,
+            "--gutter": `${S.COL_GUTTER}px`,
           } as React.CSSProperties
         }
       >
-        {columns.map((items, i) => (
-          <S.Column key={i}>
-            {items.map((item, i2) => {
+        {columns.map((column, i) => (
+          <S.Column key={i} data-cols={getDataCols(column[0]?.colCounts)}>
+            {column.map(({ item, colCounts }) => {
               const slug = `${item.owner.username}/${item.slug}`
 
               return (
-                <S.Item key={`${item.slug}_${i}_${i2}`}>
+                <S.Item key={slug} data-cols={getDataCols(colCounts)}>
                   <BuildCard
-                    tabIndex={
-                      tabIndexes.findIndex((index) => index.slug === slug) + 1
-                    }
+                    tabIndex={tabOrder.indexOf(slug) + 1}
                     data-slug={slug}
                     title={item.title}
                     categories={item.tags}
@@ -108,6 +134,8 @@ const BuildCardList: React.FC<IBuildCardListProps> = ({
                     // TODO: fill isBook once reimplemented
                     isBook={false}
                     image={item._links.cover}
+                    // on a slow connection, images would delay the scripts
+                    areImagesDeferred={colCounts !== undefined}
                     link={slug}
                   />
                 </S.Item>
