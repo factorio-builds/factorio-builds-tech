@@ -8,7 +8,7 @@ const ImageMobileTab: TTabComponent = (props) => {
     <Tab {...props}>
       <S.BuildImage>
         {props.build._links.cover ? (
-          <BuildImage image={props.build._links.cover} />
+          <BuildImage image={props.build._links.cover} sizes="100vw" />
         ) : (
           "No image"
         )}

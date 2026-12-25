@@ -18,6 +18,13 @@ interface IBuildCardProps {
   tabIndex: number
 }
 
+// where the list has a single column, a card is as wide as the page allows
+const IMAGE_SIZES = [
+  "(max-width: 675px) calc(100vw - 60px)",
+  "(min-width: 768px) and (max-width: 995px) calc(100vw - 400px)",
+  "400px",
+].join(", ")
+
 function BuildCard({
   title,
   icons,
@@ -46,7 +53,7 @@ function BuildCard({
         className={cx({ "is-pressed": isPressed })}
       >
         <S.ImageWrapper>
-          <BuildImage image={image} />
+          <BuildImage image={image} sizes={IMAGE_SIZES} />
         </S.ImageWrapper>
         <S.Content>
           <S.Title orientation="horizontal" gutter={8}>

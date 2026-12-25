@@ -92,7 +92,10 @@ function BuildPage({ build, router }: IBuildPageProps): JSX.Element {
     <S.BuildImage>
       {build._links.cover ? (
         <S.ImageWrapper role="button" onClick={toggleZoomedImage}>
-          <BuildImage image={build._links.cover} />
+          <BuildImage
+            image={build._links.cover}
+            sizes={zoomedImage ? "100vw" : "400px"}
+          />
         </S.ImageWrapper>
       ) : (
         "No image"

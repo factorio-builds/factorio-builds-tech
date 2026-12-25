@@ -1,32 +1,87 @@
-import { screen, waitFor } from "@testing-library/react"
+import { useState } from "react"
+import { fireEvent, screen } from "@testing-library/react"
 import { renderWithProviders } from "../../../test/renderWithProviders"
 import { stubImage } from "../../../test/stubImage"
-import { stubWidth } from "../../../test/stubWidth"
 import BuildImage from "../BuildImage"
 import ImageUpload from "../ImageUpload"
 
-const cover = { href: "/covers/1", width: 300, height: 200, size: 1 }
+const cover = { href: "/covers/1", width: 333, height: 200, size: 1 }
 
 describe("BuildImage", () => {
-  it("loads the size that fits the rendered width", async () => {
-    stubImage()
-    stubWidth(250)
+  it("leaves the download to one lazy image", async () => {
+    const { instances } = stubImage()
 
-    const { container } = await renderWithProviders(<BuildImage image={cover} />)
-    const image = container.querySelector("img")!
-
-    await waitFor(() => expect(image.sizes).toBe("300px"))
-    expect(image.srcset).toContain(
-      "/covers/1?width=300&format=jpg&quality=75 300w"
+    const { container } = await renderWithProviders(
+      <BuildImage image={cover} sizes="100vw" />
     )
+
+    const image = container.querySelector("img")
+    expect(image).toHaveAttribute("loading", "lazy")
+    expect(image).toHaveAttribute("sizes", "100vw")
+    expect(instances).toHaveLength(0)
   })
 
-  it("shows nothing when the image is missing", async () => {
-    stubImage({ outcome: "error" })
+  it.each([
+    { width: 333, widths: ["100w", "200w", "300w"] },
+    { width: 200, widths: ["100w", "200w"] },
+    { width: 64, widths: ["100w"] },
+  ])("offers only $widths for a $width px image", async ({ width, widths }) => {
+    const { container } = await renderWithProviders(
+      <BuildImage image={{ ...cover, width }} sizes="400px" />
+    )
 
-    const { container } = await renderWithProviders(<BuildImage image={cover} />)
+    const sources = container.querySelector("img")!.srcset.split(", ")
+    expect(sources.map((source) => source.split(" ")[1])).toEqual(widths)
+    expect(sources[0]).toBe("/covers/1?width=100&format=jpg&quality=75 100w")
+  })
 
-    await waitFor(() => expect(container.querySelector("img")).toBeNull())
+  it("shows nothing when the image is missing, until another one is set", async () => {
+    const NextCover = () => {
+      const [id, setId] = useState(1)
+      return (
+        <>
+          <button onClick={() => setId(id + 1)}>next</button>
+          <BuildImage
+            image={{ ...cover, href: `/covers/${id}` }}
+            sizes="400px"
+          />
+        </>
+      )
+    }
+    const { container, user } = await renderWithProviders(<NextCover />)
+
+    fireEvent.error(container.querySelector("img")!)
+    expect(container.querySelector("img")).toBeNull()
+
+    await user.click(screen.getByRole("button", { name: "next" }))
+    expect(container.querySelector("img")!.src).toContain("/covers/2")
+  })
+
+  it("tries a failed image again when the connection is back", async () => {
+    const { container } = await renderWithProviders(
+      <BuildImage image={cover} sizes="400px" />
+    )
+    fireEvent.error(container.querySelector("img")!)
+    expect(container.querySelector("img")).toBeNull()
+
+    fireEvent.online(window)
+
+    expect(container.querySelector("img")).not.toBeNull()
+  })
+
+  it.each([
+    { state: "failed before hydration", src: "/covers/1", images: 0 },
+    { state: "waits to load", src: "", images: 1 },
+  ])("renders $images images when it $state", async ({ src, images }) => {
+    const { prototype } = HTMLImageElement
+    vi.spyOn(prototype, "complete", "get").mockReturnValue(true)
+    vi.spyOn(prototype, "currentSrc", "get").mockReturnValue(src)
+
+    const { container } = await renderWithProviders(
+      <BuildImage image={cover} sizes="400px" />
+    )
+
+    expect(container.querySelectorAll("img")).toHaveLength(images)
   })
 })
 

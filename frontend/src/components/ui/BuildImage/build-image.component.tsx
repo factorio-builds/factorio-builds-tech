@@ -1,80 +1,70 @@
-import React, { useEffect, useMemo, useRef } from "react"
-import useImage from "../../../hooks/useImage"
+import React, { useEffect, useMemo, useRef, useState } from "react"
 import { IThinBuild } from "../../../types/models"
 import * as S from "./build-image.styles"
 
-const generateSrcSet = (src: string) => {
-  return Array.from({ length: 20 })
-    .map((_, index) => index)
-    .slice(1)
-    .map((index) => {
-      const width = index * 100
-      return `${src}?width=${width}&format=jpg&quality=75 ${width}w`
-    })
+const getSrc = (href: string, width: number) =>
+  `${href}?width=${width}&format=jpg&quality=75`
+
+// steps of 100px, none wider than the stored image
+const generateSrcSet = (image: IThinBuild["_links"]["cover"]) => {
+  const steps = Math.max(Math.floor(image.width / 100), 1)
+
+  return Array.from({ length: steps }, (_, index) => (index + 1) * 100)
+    .map((width) => `${getSrc(image.href, width)} ${width}w`)
     .join(", ")
 }
 
 interface IBuildImageProps {
   image: IThinBuild["_links"]["cover"]
+  // the rendered width. Not "auto": when the window is resized, Chromium then
+  // downloads every loaded cover again
+  sizes: string
 }
 
-function BuildImage({ image }: IBuildImageProps): JSX.Element {
+function BuildImage({ image, sizes }: IBuildImageProps): JSX.Element {
   const imageRef = useRef<HTMLImageElement | null>(null)
-  const observerRef = useRef<ResizeObserver | null>(null)
-  const imageHref = `${image.href}?width=500&format=jpg&quality=75`
-  const { error } = useImage(imageHref)
+  const [failedHref, setFailedHref] = useState<string | null>(null)
+  const srcSet = useMemo(
+    () => generateSrcSet(image),
+    [image.href, image.width]
+  )
 
-  const srcSet = useMemo(() => {
-    return generateSrcSet(image.href)
-  }, [image.href])
-
-  const handleMount = () => {
-    if (!imageRef.current) return
-    if (typeof window === "undefined") return
-
-    observerRef.current = new ResizeObserver(
-      ([entry]: ResizeObserverEntry[]) => {
-        requestAnimationFrame(() => {
-          const { width } = entry.contentRect
-          if (!imageRef.current) return
-
-          const imgEl = imageRef.current
-          const widthToRender = Math.ceil(Math.floor(width) / 100) * 100
-
-          if (imgEl.sizes !== `${widthToRender}px`) {
-            imgEl.sizes = `${widthToRender}px`
-          }
-
-          if (imgEl.srcset !== srcSet) {
-            imgEl.srcset = srcSet
-          }
-        })
-      }
-    )
-
-    observerRef.current.observe(imageRef.current)
-  }
+  const hasFailed = failedHref === image.href
 
   useEffect(() => {
-    if (!imageRef.current) return
-
-    handleMount()
-
-    return () => {
-      observerRef.current?.disconnect()
+    // a server-rendered image can fail before React listens for the error.
+    // Without `currentSrc` it is only waiting to come near the viewport.
+    const imgEl = imageRef.current
+    if (imgEl?.complete && imgEl.currentSrc && imgEl.naturalWidth === 0) {
+      setFailedHref(image.href)
     }
   }, [])
+
+  useEffect(() => {
+    if (!hasFailed) return
+
+    // covers load while scrolling, so a lost connection hides the next ones
+    const retry = () => setFailedHref(null)
+    window.addEventListener("online", retry)
+
+    return () => window.removeEventListener("online", retry)
+  }, [hasFailed])
 
   return (
     <S.OuterWrapper
       style={{ "--ratio": image.width / image.height } as React.CSSProperties}
     >
       <S.InnerWrapper>
-        {!error && (
+        {!hasFailed && (
           <img
-            // TODO: use the upcoming blur as the default image
-            src={imageHref}
+            // `loading` and `sizes` come before the sources: React sets the
+            // attributes in this order, and a source alone starts a download
+            loading="lazy"
+            sizes={sizes}
+            srcSet={srcSet}
+            src={getSrc(image.href, 500)}
             ref={imageRef}
+            onError={() => setFailedHref(image.href)}
             style={{ width: "100%", height: "auto" }}
             alt=""
           />
