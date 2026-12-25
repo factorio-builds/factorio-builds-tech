@@ -103,6 +103,7 @@ const BuildList: React.FC<IBuildListProps> = ({ items }) => {
                         width: 64,
                         height: 64,
                       }}
+                      sizes="64px"
                     />
                   </td>
                   <td>
