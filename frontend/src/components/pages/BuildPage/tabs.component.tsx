@@ -51,9 +51,10 @@ const Tabs = (props: ITabsProps): JSX.Element => {
         <Container size="medium">
           <S.TabsItems orientation="horizontal" gutter={32}>
             {props.tabs.map((tab) => {
-              const Tab = (innerProps: { className?: string }) => (
+              const link = (className?: string) => (
                 <Link
-                  {...innerProps}
+                  key={tab.key}
+                  className={className}
                   href={{
                     pathname: `/${props.build.owner.username}/${props.build.slug}`,
                     query: { tab: tab.key },
@@ -70,13 +71,13 @@ const Tabs = (props: ITabsProps): JSX.Element => {
                 return (
                   <Media lessThan="sm" key={tab.key}>
                     {(mcx, renderChildren) => {
-                      return renderChildren ? <Tab className={mcx} /> : null
+                      return renderChildren ? link(mcx) : null
                     }}
                   </Media>
                 )
               }
 
-              return <Tab key={tab.label} />
+              return link()
             })}
           </S.TabsItems>
         </Container>

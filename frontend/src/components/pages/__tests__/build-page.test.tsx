@@ -93,6 +93,24 @@ describe("BuildPage", () => {
     expect(await navigator.clipboard.readText()).toBe(payload.encoded)
   })
 
+  it("keeps the tab links in place when the page updates", async () => {
+    const payload = blueprintPayload()
+    servePayload(payload)
+    const { user } = await renderWithProviders(
+      <Page build={fullBuild(payload)} />,
+      { url: "/alice/solar-field", browserHistory: true }
+    )
+    const link = screen.getByText("required items")
+
+    await user.click(link)
+    await waitFor(() =>
+      expect(screen.getByText("required items")).toHaveClass("is-active")
+    )
+
+    // A link replaced between mouse down and mouse up loses the click.
+    expect(link).toBeInTheDocument()
+  })
+
   it("only links to the edit page when the API allows it", async () => {
     const payload = blueprintPayload()
     servePayload(payload)
