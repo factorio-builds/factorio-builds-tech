@@ -48,6 +48,49 @@ public class BuildEndpointsTests
         cover.Size().Should().Be(new Size(800, 400));
     }
 
+    [Theory]
+    [InlineData(100)]
+    [InlineData(200)]
+    [InlineData(300)]
+    [InlineData(400)]
+    [InlineData(500)]
+    [InlineData(600)]
+    [InlineData(700)]
+    [InlineData(800)]
+    public async Task Cover_ShouldBeResized_ToTheSizesOfTheWebsite(int width)
+    {
+        var (client, _) = await api.CreateUser();
+        var build = await client.CreateBuild();
+
+        var response = await client.GetAsync($"{build.Link("cover")}?width={width}&format=jpg&quality=75");
+
+        response.Content.Headers.ContentType!.MediaType.Should().Be("image/jpeg");
+        Image.Load(await response.Content.ReadAsByteArrayAsync()).Size().Should().Be(new Size(width, width / 2));
+    }
+
+    [Theory]
+    [InlineData("width=12000")]
+    [InlineData("width=12000&format=jpg&quality=75")]
+    [InlineData("width=900&format=jpg&quality=75")]
+    [InlineData("width=550&format=jpg&quality=75")]
+    [InlineData("width=0&format=jpg&quality=75")]
+    [InlineData("width=0500&format=jpg&quality=75")]
+    [InlineData("width=500")]
+    [InlineData("width=500&format=bmp&quality=75")]
+    [InlineData("width=500&format=jpg&quality=100")]
+    [InlineData("width=500&format=jpg&quality=75&height=12000")]
+    [InlineData("width=500&width=12000&format=jpg&quality=75")]
+    public async Task Cover_ShouldBeTheStoredImage_ForAnyOtherSize(string query)
+    {
+        var (client, _) = await api.CreateUser();
+        var build = await client.CreateBuild();
+        var stored = await client.GetByteArrayAsync(build.Link("cover"));
+
+        var image = await client.GetByteArrayAsync($"{build.Link("cover")}?{query}");
+
+        image.Should().Equal(stored);
+    }
+
     [Fact]
     public async Task CreateBuild_ShouldCropTheCover()
     {

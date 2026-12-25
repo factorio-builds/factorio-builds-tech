@@ -166,7 +166,7 @@ public class Startup
             //     .ProtectKeysWithCertificate(new X509Certificate2("/mnt/keys/certificate.pfx"));
         }
 
-        services.AddImageSharp()
+        services.AddImageSharp(options => options.OnParseCommandsAsync = ImageSizeLimit.Apply)
             .RemoveProvider<PhysicalFileSystemProvider>()
             .AddProvider<CoverProvider>()
             .AddProvider<RenderingProvider>()
