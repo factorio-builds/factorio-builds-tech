@@ -3,7 +3,9 @@ using FactorioTech.Core.Domain;
 using FactorioTech.Core.Services;
 using FactorioTech.Tests.Helpers;
 using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using Npgsql;
 using NSubstitute;
 using Xunit;
 
@@ -13,6 +15,7 @@ public class BuildsServiceTests : IClassFixture<TestDatabase>, IAsyncLifetime
 {
     private readonly TestDatabase database;
 
+    private string connectionString = null!;
     private AppDbContext dbContext = null!;
     private BuildService service = null!;
 
@@ -20,7 +23,8 @@ public class BuildsServiceTests : IClassFixture<TestDatabase>, IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        dbContext = AppDbContextFactory.CreateDbContext(await database.Create());
+        connectionString = await database.Create();
+        dbContext = AppDbContextFactory.CreateDbContext(connectionString);
         service = new BuildService(new NullLogger<BuildService>(), dbContext, TestUtils.Tags.Value);
     }
 
@@ -287,5 +291,46 @@ public class BuildsServiceTests : IClassFixture<TestDatabase>, IAsyncLifetime
         var second = await AddVersion(existing.LatestVersionId, "second");
 
         await second.Received(1).Assign(existing.BuildId, Arg.Is<ImageMeta?>(m => m!.ImageId == "first"));
+    }
+
+    [Fact]
+    [Trait("Type", "Slow")]
+    public async Task CreateOrAddVersion_ShouldReturnDuplicateSlug_WhenAnotherRequestTakesTheSlugFirst()
+    {
+        var owner = await new UserBuilder().Save(dbContext);
+        var payload = await new PayloadBuilder().WithRandomHash().Save(dbContext);
+        await using var otherContext = AppDbContextFactory.CreateDbContext(connectionString);
+
+        // the cover is read after the check for an existing build and before the insert
+        var cover = Substitute.For<ITempCoverHandle>();
+        cover.Meta.Returns(_ =>
+        {
+            new BuildBuilder().WithPayload(b => b.WithRandomHash()).WithOwner(owner)
+                .Save(otherContext).GetAwaiter().GetResult();
+            return new ImageMeta("cover", 1, 1, 1);
+        });
+
+        var result = await service.CreateOrAddVersion(new BuildService.CreateRequest(
+            owner.UserName, "simple-book", "title", null, new[] { "/belt/balancer" },
+            (payload.Hash, null, null, Enumerable.Empty<GameIcon>()),
+            null), cover, owner.ToClaimsPrincipal());
+
+        result.Should().BeOfType<BuildService.CreateResult.DuplicateSlug>();
+        otherContext.Builds.Should().HaveCount(1);
+        otherContext.Versions.Should().HaveCount(1);
+    }
+
+    [Fact]
+    [Trait("Type", "Slow")]
+    public async Task Builds_ShouldNotShareTheSameOwnerAndSlug()
+    {
+        await new BuildBuilder().WithPayload(b => b.WithRandomHash()).WithOwner().Save(dbContext);
+        await new BuildBuilder().WithPayload(b => b.WithRandomHash()).WithOwner().Save(dbContext);
+
+        var update = () => dbContext.Builds
+            .ExecuteUpdateAsync(b => b.SetProperty(x => x.NormalizedOwnerSlug, "SAME-OWNER"));
+
+        (await update.Should().ThrowAsync<PostgresException>())
+            .Which.SqlState.Should().Be(PostgresErrorCodes.UniqueViolation);
     }
 }

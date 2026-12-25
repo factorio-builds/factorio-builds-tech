@@ -3,6 +3,7 @@ using FactorioTech.Core.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using NodaTime;
+using Npgsql;
 using System.Security.Claims;
 using System.Text.RegularExpressions;
 
@@ -267,7 +268,20 @@ public partial class BuildService
 
         dbContext.Add(version);
 
-        await dbContext.SaveChangesAsync();
+        try
+        {
+            await dbContext.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation,
+            TableName: "Builds",
+        })
+        {
+            // another request took the slug after we checked it
+            logger.LogWarning("Attempted to save blueprint with existing slug {Slug}", request.Slug);
+            return new CreateResult.DuplicateSlug(request.Owner, request.Slug);
+        }
 
         success.Build.UpdateLatestVersion(version);
 
