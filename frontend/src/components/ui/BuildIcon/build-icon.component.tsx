@@ -6,9 +6,14 @@ import * as S from "./build-icon.styles"
 interface IBuildIconProps {
   icons: IIcon[]
   size?: "medium" | "large"
+  isDeferred?: boolean
 }
 
-function BuildIcon({ icons, size = "medium" }: IBuildIconProps): JSX.Element {
+function BuildIcon({
+  icons,
+  size = "medium",
+  isDeferred,
+}: IBuildIconProps): JSX.Element {
   return (
     <S.BuildIconWrapper
       className={cx({
@@ -19,7 +24,12 @@ function BuildIcon({ icons, size = "medium" }: IBuildIconProps): JSX.Element {
       })}
     >
       {icons.map((icon, index) => (
-        <ItemIcon key={index} type={icon.type} name={icon.name} />
+        <ItemIcon
+          key={index}
+          type={icon.type}
+          name={icon.name}
+          isDeferred={isDeferred}
+        />
       ))}
     </S.BuildIconWrapper>
   )

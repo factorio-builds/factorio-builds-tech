@@ -8,7 +8,9 @@ import Sidebar from "../Sidebar"
 import * as S from "./layout-sidebar.styles"
 
 interface ILayoutSidebarProps {
-  children?: ReactNode
+  // pass a function to render something else on small screens: the server
+  // renders the page for both
+  children?: ReactNode | ((isSmallScreen: boolean) => ReactNode)
   sidebar: ReactNode
   title?: string
 }
@@ -28,6 +30,9 @@ const LayoutSidebar: React.FC<ILayoutSidebarProps> = ({
   }, [])
 
   useLockBodyScroll(sidebarActive)
+
+  const renderContent = (isSmallScreen: boolean) =>
+    typeof children === "function" ? children(isSmallScreen) : children
 
   return (
     <Layout title={title}>
@@ -49,7 +54,7 @@ const LayoutSidebar: React.FC<ILayoutSidebarProps> = ({
                           <Sidebar>{sidebar}</Sidebar>
                         </>
                       )}
-                      <S.Content>{children}</S.Content>
+                      <S.Content>{renderContent(true)}</S.Content>
                     </>
                   ) : null}
                 </S.BodyWrapper>
@@ -67,7 +72,7 @@ const LayoutSidebar: React.FC<ILayoutSidebarProps> = ({
                   {renderChildren ? (
                     <>
                       <Sidebar>{sidebar}</Sidebar>
-                      <S.Content>{children}</S.Content>
+                      <S.Content>{renderContent(false)}</S.Content>
                     </>
                   ) : null}
                 </S.BodyWrapper>

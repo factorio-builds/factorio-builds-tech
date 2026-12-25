@@ -19,9 +19,15 @@ interface IBuildImageProps {
   // the rendered width. Not "auto": when the window is resized, Chromium then
   // downloads every loaded cover again
   sizes: string
+  // only keep the space for the image, don't load it yet
+  isDeferred?: boolean
 }
 
-function BuildImage({ image, sizes }: IBuildImageProps): JSX.Element {
+function BuildImage({
+  image,
+  sizes,
+  isDeferred = false,
+}: IBuildImageProps): JSX.Element {
   const imageRef = useRef<HTMLImageElement | null>(null)
   const [failedHref, setFailedHref] = useState<string | null>(null)
   const srcSet = useMemo(
@@ -55,7 +61,7 @@ function BuildImage({ image, sizes }: IBuildImageProps): JSX.Element {
       style={{ "--ratio": image.width / image.height } as React.CSSProperties}
     >
       <S.InnerWrapper>
-        {!hasFailed && (
+        {!hasFailed && !isDeferred && (
           <img
             // `loading` and `sizes` come before the sources: React sets the
             // attributes in this order, and a source alone starts a download

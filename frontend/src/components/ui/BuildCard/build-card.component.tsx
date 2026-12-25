@@ -13,6 +13,7 @@ interface IBuildCardProps {
   image: IThinBuild["_links"]["cover"]
   link: string
   tabIndex: number
+  areImagesDeferred?: boolean
 }
 
 // where the list has a single column, a card is as wide as the page allows
@@ -30,17 +31,24 @@ function BuildCard({
   image,
   link,
   tabIndex,
+  areImagesDeferred,
   ...restProps
 }: IBuildCardProps): JSX.Element {
   return (
     <Link href={link} tabIndex={tabIndex}>
       <S.BuildCardWrapper {...restProps}>
         <S.ImageWrapper>
-          <BuildImage image={image} sizes={IMAGE_SIZES} />
+          <BuildImage
+            image={image}
+            sizes={IMAGE_SIZES}
+            isDeferred={areImagesDeferred}
+          />
         </S.ImageWrapper>
         <S.Content>
           <S.Title orientation="horizontal" gutter={8}>
-            {icons.length > 0 && <BuildIcon icons={icons} />}
+            {icons.length > 0 && (
+              <BuildIcon icons={icons} isDeferred={areImagesDeferred} />
+            )}
             <RichText
               input={title}
               prefix={

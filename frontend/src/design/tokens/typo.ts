@@ -23,8 +23,8 @@ export enum ETypo {
 }
 
 export const FONT_FAMILY = {
-  HEADING: "DM Sans, sans-serif",
-  BODY: "DM Sans, sans-serif",
+  HEADING: "DM Sans, DM Sans Fallback, sans-serif",
+  BODY: "DM Sans, DM Sans Fallback, sans-serif",
   MONO: "JetBrains Mono, monospace",
 }
 

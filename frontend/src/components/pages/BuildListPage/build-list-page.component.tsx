@@ -1,6 +1,6 @@
 import { useBuildsSearch } from "../../../hooks/useBuildsSearch"
 import { useAppSelector } from "../../../redux/store"
-import BuildCardList from "../../ui/BuildCardList"
+import BuildCardList, { MAX_PRERENDERED_COLS } from "../../ui/BuildCardList"
 import Button from "../../ui/Button"
 import FilterList from "../../ui/FilterList"
 import LayoutSidebar from "../../ui/LayoutSidebar"
@@ -25,29 +25,34 @@ function BuildListPage(): JSX.Element {
         </Stacker>
       }
     >
-      {isError && !data && (
-        <S.Notice role="alert">
-          <p>The builds could not be loaded.</p>
-          <Button onClick={() => void refetch()}>Try again</Button>
-        </S.Notice>
-      )}
-      {isPaused && isOutdated && (
-        <S.Notice role="alert">
-          <p>You are offline. The builds load once you are connected again.</p>
-        </S.Notice>
-      )}
-      {!data && !isError && !isPaused && (
-        <S.Notice role="status">Loading builds...</S.Notice>
-      )}
-      {data && (
-        <S.Results aria-busy={isPlaceholderData}>
-          <BuildCardList
-            items={data.builds}
-            count={data.current_count}
-            totalCount={data.total_count}
-            sort={sort}
-          />
-        </S.Results>
+      {(isSmallScreen) => (
+        <>
+          {isError && !data && (
+            <S.Notice role="alert">
+              <p>The builds could not be loaded.</p>
+              <Button onClick={() => void refetch()}>Try again</Button>
+            </S.Notice>
+          )}
+          {isPaused && isOutdated && (
+            <S.Notice role="alert">
+              <p>You are offline. The builds load once you are connected again.</p>
+            </S.Notice>
+          )}
+          {!data && !isError && !isPaused && (
+            <S.Notice role="status">Loading builds...</S.Notice>
+          )}
+          {data && (
+            <S.Results aria-busy={isPlaceholderData}>
+              <BuildCardList
+                items={data.builds}
+                count={data.current_count}
+                totalCount={data.total_count}
+                sort={sort}
+                maxPrerenderedCols={isSmallScreen ? 2 : MAX_PRERENDERED_COLS}
+              />
+            </S.Results>
+          )}
+        </>
       )}
     </LayoutSidebar>
   )
