@@ -170,7 +170,7 @@ public class Startup
             .RemoveProvider<PhysicalFileSystemProvider>()
             .AddProvider<CoverProvider>()
             .AddProvider<RenderingProvider>()
-            .SetCache<NullImageCache>();
+            .SetCache<MemoryImageCache>();
 
         services.AddTransient<FbsrClient>();
         services.AddSingleton<RenderingQueue>();

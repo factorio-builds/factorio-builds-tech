@@ -263,6 +263,24 @@ public class BuildEndpointsTests
     }
 
     [Fact]
+    public async Task Cover_ShouldNotBeDownloadedAgain_WhenTheBrowserHasIt()
+    {
+        var (client, _) = await api.CreateUser();
+        var build = await client.CreateBuild();
+        var url = $"{build.Link("cover")}?width=500&format=jpg&quality=75";
+        var first = await client.GetAsync(url);
+
+        // the entity tag has the time at which the image was resized, in seconds
+        await Task.Delay(TimeSpan.FromSeconds(1.1));
+        var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.IfNoneMatch.Add(first.Headers.ETag!);
+        var second = await client.SendAsync(request);
+
+        first.StatusCode.Should().Be(HttpStatusCode.OK);
+        second.StatusCode.Should().Be(HttpStatusCode.NotModified);
+    }
+
+    [Fact]
     public async Task EditDetails_ShouldBeForbiddenForOtherUsers()
     {
         var (owner, user) = await api.CreateUser();
