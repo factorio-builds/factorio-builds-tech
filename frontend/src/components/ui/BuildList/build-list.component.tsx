@@ -3,9 +3,10 @@ import { useState } from "react"
 import { useRouter } from "../../../lib/router"
 import Caret from "../../../icons/caret"
 import { IThinBuild } from "../../../types/models"
-import { formatDate, formatSince } from "../../../utils/date"
+import { formatSince } from "../../../utils/date"
 import Avatar from "../Avatar"
 import BuildImage from "../BuildImage"
+import LocalDate from "../LocalDate"
 import Stacker from "../Stacker"
 import Tooltip from "../Tooltip"
 import * as S from "./build-list.styles"
@@ -113,12 +114,16 @@ const BuildList: React.FC<IBuildListProps> = ({ items }) => {
                   </td>
                   <td style={{ width: "1px" }}>
                     <Tooltip content={formatSince(item.created_at)}>
-                      <b>{formatDate(item.created_at)}</b>
+                      <b>
+                        <LocalDate date={item.created_at} />
+                      </b>
                     </Tooltip>
                   </td>
                   <td style={{ width: "1px" }}>
                     <Tooltip content={formatSince(item.updated_at)}>
-                      <b>{formatDate(item.updated_at)}</b>
+                      <b>
+                        <LocalDate date={item.updated_at} />
+                      </b>
                     </Tooltip>
                   </td>
                 </tr>
