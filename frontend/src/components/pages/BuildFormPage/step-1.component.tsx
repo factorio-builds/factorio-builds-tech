@@ -7,7 +7,7 @@ import {
   IDecodedBlueprintData,
 } from "../../../types"
 import { ICreatePayloadResult, IFullPayload } from "../../../types/models"
-import { http, HttpError } from "../../../utils/http"
+import { http } from "../../../utils/http"
 import {
   decodeBlueprint,
   isBlueprintItem,
@@ -68,9 +68,11 @@ const Step1: React.FC<IStep1Props> = (props) => {
   const accessToken = useAppSelector((s) => s.auth?.user?.accessToken)
   const createPayloadMutation = useMutation<
     ICreatePayloadResult,
-    HttpError,
+    Error,
     { encoded: string }
   >({
+    // fail while offline, instead of silently waiting for a connection
+    networkMode: "always",
     mutationFn: async (data) => {
       const res = await http.put<ICreatePayloadResult>("/payloads", {
         data,

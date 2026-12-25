@@ -1,4 +1,3 @@
-import { HttpError } from "../../../utils/http"
 import { ICreateBuildRequest } from "../../../types/models"
 
 export interface IFormValues {
@@ -58,7 +57,7 @@ interface ISubmitStatusLoading {
 
 interface ISubmitStatusError {
   loading: false
-  error: HttpError
+  error: Error
 }
 
 export type ISubmitStatus =
