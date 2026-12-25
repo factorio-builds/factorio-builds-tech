@@ -344,6 +344,9 @@ namespace FactorioTech.Core.Data.Migrations
 
                     NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("SearchVector"), "GIN");
 
+                    b.HasIndex("NormalizedOwnerSlug", "NormalizedSlug")
+                        .IsUnique();
+
                     b.ToTable("Builds");
                 });
 

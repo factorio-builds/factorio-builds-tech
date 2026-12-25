@@ -58,6 +58,7 @@ public class AppDbContext : PersistedGrantIdentityContext
         builder.Entity<Build>(entity =>
         {
             entity.HasAlternateKey(e => new { e.OwnerId, e.NormalizedSlug });
+            entity.HasIndex(e => new { e.NormalizedOwnerSlug, e.NormalizedSlug }).IsUnique();
 
             entity.HasOne(e => e.LatestVersion!).WithMany()
                 .HasForeignKey(e => e.LatestVersionId)
