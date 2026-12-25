@@ -15,10 +15,9 @@ The full stack runs locally via `docker-compose up --detach --build --remove-orp
 
 ## Commands
 
-Run frontend commands through `scripts/frontend.sh`. It changes to `frontend/` and puts the Node version of `.nvmrc` on the `PATH`, with its npm 10 (npm 11 rejects the lockfile):
+Run frontend commands through `scripts/frontend.sh`. It changes to `frontend/` and puts the Node version of `.nvmrc` on the `PATH`, with its npm 10 (npm 11 rejects the lockfile). It also installs the dependencies when `node_modules` doesn't match the lockfile, by cloning them from another worktree's install if there is one. So don't run `npm ci`, and don't copy or link `node_modules` yourself:
 
 ```bash
-scripts/frontend.sh npm ci
 scripts/frontend.sh npm run type-check
 scripts/frontend.sh npm test                     # all unit tests
 scripts/frontend.sh npx vitest run src/utils     # some of them
