@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react"
+import { act, render, screen, waitFor, within } from "@testing-library/react"
 import { http, HttpResponse } from "msw"
 import { renderToString } from "react-dom/server"
 import { useRouter } from "../../../lib/router"
@@ -224,6 +224,49 @@ describe("BuildPage", () => {
     expect(screen.queryByText("Nested")).not.toBeInTheDocument()
     await user.click(second)
     expect(screen.getByText("Nested")).toBeInTheDocument()
+  })
+
+  it("loads the render of a blueprint once it is expanded", async () => {
+    const { instances } = stubImage({ outcome: "pending" })
+    const renders = () =>
+      instances.filter((image) => image.src.includes("/images/renderings/"))
+    const shownRender = () =>
+      document.querySelector('img[src*="/images/renderings/"]')
+    const payload = bookPayload([
+      bookPayload(
+        [blueprintPayload({ hash: "1" }), blueprintPayload({ hash: "2" })],
+        { hash: "3", label: "Inner book" }
+      ),
+      blueprintPayload({ hash: "4" }),
+    ])
+    servePayload(payload)
+    const { user } = await renderWithProviders(
+      <Page build={fullBuild(payload)} />
+    )
+    await screen.findByText("Inner book")
+    const expandButtons = () =>
+      screen.getAllByRole("button", { name: "expand" })
+
+    await user.click(expandButtons()[0])
+    expect(screen.getByText("Contains 2 blueprints")).toBeInTheDocument()
+    expect(renders()).toHaveLength(0)
+
+    const nestedBlueprint = expandButtons()[1]
+    await user.click(nestedBlueprint)
+    expect(renders().map((image) => image.src)).toEqual([
+      api("/images/renderings/1"),
+    ])
+    expect(shownRender()).toBeNull()
+
+    act(() => renders()[0].settle("load"))
+    expect(shownRender()).toHaveAttribute("src", api("/images/renderings/1"))
+
+    await user.click(nestedBlueprint)
+    expect(shownRender()).toBeNull()
+
+    await user.click(nestedBlueprint)
+    expect(shownRender()).toBeInTheDocument()
+    expect(renders()).toHaveLength(1)
   })
 
   it("says when the content of a book cannot be loaded", async () => {

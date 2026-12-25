@@ -51,18 +51,22 @@ type IBlueprintItemProps =
 function BlueprintItem(props: IBlueprintItemProps): JSX.Element {
   const bpItemExplorer = useBlueprintItemExplorer()
   const [expanded, setExpanded] = useState(false)
+  // Unlike `expanded`, stays true after collapsing, to keep the loaded image.
+  const [wasExpanded, setWasExpanded] = useState(false)
   const [zoomedImage, toggleZoomedImage] = useToggle(false)
-  const { loaded: imageIsLoaded } = useImage(props.image?.href)
+  const { loaded: imageIsLoaded } = useImage(
+    wasExpanded ? props.image?.href : undefined
+  )
   const { pressProps } = usePress({
     onPress: toggleZoomedImage,
   })
 
   const title = props.title || "[unnamed]"
 
-  const expand = useCallback(
-    () => setExpanded((prevExpanded) => !prevExpanded),
-    [expanded]
-  )
+  const expand = useCallback(() => {
+    setExpanded((prevExpanded) => !prevExpanded)
+    setWasExpanded(true)
+  }, [expanded])
 
   const isExpandable = props.isBook || props.description || props.image
 
