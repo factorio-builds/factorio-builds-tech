@@ -40,7 +40,6 @@ export interface NextRouterCompat {
   replace: (url: string) => Promise<boolean>
   back: () => void
   reload: () => void
-  prefetch: (_url: string) => Promise<void>
 }
 
 export function useRouter(): NextRouterCompat {
@@ -67,7 +66,6 @@ export function useRouter(): NextRouterCompat {
     replace,
     back: () => window.history.back(),
     reload: () => window.location.reload(),
-    prefetch: () => Promise.resolve(),
   }
 }
 

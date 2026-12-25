@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react"
+import { fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { http, HttpResponse } from "msw"
 import { thinBuild } from "../../../test/fixtures"
 import { renderWithProviders } from "../../../test/renderWithProviders"
@@ -100,6 +100,47 @@ describe("BuildCardList", () => {
     )
 
     await user.click(screen.getByText("Build b"))
+
+    await waitFor(() => expect(currentUrl()).toBe("/alice/b"))
+  })
+
+  it("doesn't let the browser load the build as a new page", async () => {
+    stubWidth(320)
+    await renderWithProviders(
+      <BuildCardList items={items} count={3} totalCount={3} sort={sort} />,
+      { path: "/" }
+    )
+
+    // fireEvent returns false when the default action was prevented
+    expect(fireEvent.click(screen.getByText("Build b"))).toBe(false)
+  })
+
+  it("leaves a click with a modifier key to the browser", async () => {
+    stubWidth(320)
+    const { user, currentUrl } = await renderWithProviders(
+      <BuildCardList items={items} count={3} totalCount={3} sort={sort} />,
+      { path: "/" }
+    )
+
+    await user.keyboard("{Meta>}")
+    await user.click(screen.getByText("Build b"))
+    await user.keyboard("{/Meta}")
+
+    expect(currentUrl()).toBe("/")
+  })
+
+  it("has one focus stop per card, which Enter opens", async () => {
+    stubWidth(320)
+    const { user, currentUrl } = await renderWithProviders(
+      <BuildCardList items={items} count={3} totalCount={3} sort={sort} />,
+      { path: "/" }
+    )
+
+    await user.tab()
+    expect(screen.getByRole("link", { name: /Build a/ })).toHaveFocus()
+    await user.tab()
+    expect(screen.getByRole("link", { name: /Build b/ })).toHaveFocus()
+    await user.keyboard("{Enter}")
 
     await waitFor(() => expect(currentUrl()).toBe("/alice/b"))
   })
