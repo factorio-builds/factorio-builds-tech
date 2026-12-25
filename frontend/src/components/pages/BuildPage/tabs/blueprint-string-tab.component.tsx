@@ -4,7 +4,7 @@ import Tab from "./tab.component"
 
 const BlueprintStringTab: TTabComponent = (props) => {
   return (
-    <Tab {...props}>
+    <Tab {...props} lazy>
       <S.BlueprintData
         value={props.build.latest_version.payload.encoded}
         readOnly

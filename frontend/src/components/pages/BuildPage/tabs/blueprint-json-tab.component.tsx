@@ -1,26 +1,32 @@
 import React from "react"
+import ClientOnly from "../../../../lib/ClientOnly"
 import { decodeBlueprint } from "../../../../utils/blueprint"
 import * as S from "../build-page.styles"
 import { TTabComponent } from "../tabs.component"
 import Tab from "./tab.component"
 
-const BlueprintJsonTab: TTabComponent = (props) => {
-  const encoded = props.build.latest_version.payload.encoded
-  const parsed = React.useMemo(() => {
-    const decoded = decodeBlueprint(props.build.latest_version.payload.encoded)
-    return {
-      json: decoded,
-      stringified: JSON.stringify(decoded, null, 1),
-    }
-  }, [encoded])
+const BlueprintJson = ({ encoded }: { encoded: string }): JSX.Element => {
+  const stringified = React.useMemo(
+    () => JSON.stringify(decodeBlueprint(encoded), null, 1),
+    [encoded]
+  )
 
   return (
-    <Tab {...props}>
-      <S.BlueprintData
-        value={parsed.stringified}
-        readOnly
-        onClick={(e) => e.currentTarget.select()}
-      />
+    <S.BlueprintData
+      value={stringified}
+      readOnly
+      onClick={(e) => e.currentTarget.select()}
+    />
+  )
+}
+
+const BlueprintJsonTab: TTabComponent = (props) => {
+  // The JSON can be ten times the size of the string: keep it out of the HTML.
+  return (
+    <Tab {...props} lazy>
+      <ClientOnly fallback="loading...">
+        <BlueprintJson encoded={props.build.latest_version.payload.encoded} />
+      </ClientOnly>
     </Tab>
   )
 }

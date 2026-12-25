@@ -1,5 +1,6 @@
-import { screen, waitFor, within } from "@testing-library/react"
+import { render, screen, waitFor, within } from "@testing-library/react"
 import { http, HttpResponse } from "msw"
+import { renderToString } from "react-dom/server"
 import { useRouter } from "../../../lib/router"
 import {
   blueprintPayload,
@@ -10,7 +11,9 @@ import { renderWithProviders } from "../../../test/renderWithProviders"
 import { api, server, servePayload } from "../../../test/server"
 import { stubImage } from "../../../test/stubImage"
 import { IFullBuild } from "../../../types/models"
+import { decodeBlueprint } from "../../../utils/blueprint"
 import BuildPage from "../BuildPage"
+import BlueprintJsonTab from "../BuildPage/tabs/blueprint-json-tab.component"
 
 function Page({ build }: { build: IFullBuild }) {
   return <BuildPage build={build} router={useRouter()} />
@@ -18,7 +21,7 @@ function Page({ build }: { build: IFullBuild }) {
 
 beforeEach(() => void stubImage())
 
-// Every tab is in the document, and the stylesheet hides all but the active one.
+// Every tab has an element, and the stylesheet hides all but the active one.
 const activeTab = () =>
   within(document.querySelector<HTMLElement>("div.is-active")!)
 
@@ -109,6 +112,57 @@ describe("BuildPage", () => {
 
     // A link replaced between mouse down and mouse up loses the click.
     expect(link).toBeInTheDocument()
+  })
+
+  it("fills the string and JSON tabs once opened, and keeps them", async () => {
+    const payload = blueprintPayload()
+    servePayload(payload)
+    const { user } = await renderWithProviders(
+      <Page build={fullBuild(payload)} />,
+      { url: "/alice/solar-field", browserHistory: true }
+    )
+    expect(document.querySelectorAll("textarea")).toHaveLength(0)
+
+    await user.click(screen.getByText("blueprint string"))
+    await waitFor(() =>
+      expect(activeTab().getByRole("textbox")).toHaveValue(payload.encoded)
+    )
+    const string = activeTab().getByRole("textbox")
+    expect(document.querySelectorAll("textarea")).toHaveLength(1)
+
+    await user.click(screen.getByText("blueprint json"))
+    await waitFor(() =>
+      expect(activeTab().getByRole("textbox")).toHaveValue(
+        JSON.stringify(decodeBlueprint(payload.encoded), null, 1)
+      )
+    )
+    const json = activeTab().getByRole("textbox")
+
+    await user.click(screen.getByText("details"))
+    await waitFor(() =>
+      expect(activeTab().queryByRole("textbox")).not.toBeInTheDocument()
+    )
+    expect(string).toBeInTheDocument()
+    expect(json).toBeInTheDocument()
+  })
+
+  it("decodes the JSON in the browser, not on the server", () => {
+    const tab = (
+      <BlueprintJsonTab
+        build={fullBuild()}
+        payload={{ loading: true, error: false, data: undefined }}
+        isActive
+      />
+    )
+    const error = vi.spyOn(console, "error")
+    const container = document.body.appendChild(document.createElement("div"))
+    container.innerHTML = renderToString(tab)
+    expect(container).toHaveTextContent(/^loading...$/)
+
+    render(tab, { container, hydrate: true })
+
+    expect(screen.getByDisplayValue(/solar-panel/)).toBeInTheDocument()
+    expect(error).not.toHaveBeenCalled()
   })
 
   it("only links to the edit page when the API allows it", async () => {
