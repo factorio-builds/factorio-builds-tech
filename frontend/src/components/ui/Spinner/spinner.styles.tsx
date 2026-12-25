@@ -3,9 +3,9 @@ import { styled, keyframes } from "../../../design/stitches.config"
 const loading = keyframes({
   "0%, 80%, 100%": {
     boxShadow: "0 2.5em 0 -1.3em",
-    "40%": {
-      boxShadow: "0 2.5em 0 0",
-    },
+  },
+  "40%": {
+    boxShadow: "0 2.5em 0 0",
   },
 })
 
