@@ -2,7 +2,7 @@ using FactorioTech.Core.Domain;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace FactorioTech.Api.Extensions.Json;
+namespace FactorioTech.Core;
 
 public class HashJsonConverter : JsonConverter<Hash>
 {

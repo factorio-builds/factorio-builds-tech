@@ -50,7 +50,7 @@ public static class ViewModelMapper
         };
 
     public static FullBuildModel ToFullViewModel(this Build build, IUrlHelper urlHelper,
-        FactorioApi.BlueprintEnvelope envelope, bool currentUserIsFollower) =>
+        PayloadGraph payload, bool currentUserIsFollower) =>
         new()
         {
             Links = urlHelper.BuildFullLinks(build, currentUserIsFollower),
@@ -62,7 +62,7 @@ public static class ViewModelMapper
             Description = build.Description,
             LatestType = build.LatestType,
             LatestGameVersion = Version.Parse(build.LatestGameVersion),
-            LatestVersion = build.LatestVersion?.ToFullViewModel(urlHelper, envelope) ?? throw new ArgumentNullException(nameof(build.LatestVersion)),
+            LatestVersion = build.LatestVersion?.ToFullViewModel(urlHelper, payload) ?? throw new ArgumentNullException(nameof(build.LatestVersion)),
             Tags = build.Tags,
             Owner = build.Owner?.ToViewModel() ?? throw new ArgumentNullException(nameof(build.Owner)),
         };
@@ -87,7 +87,7 @@ public static class ViewModelMapper
         };
 
     public static FullVersionModel ToFullViewModel(this BuildVersion version, IUrlHelper urlHelper,
-        FactorioApi.BlueprintEnvelope envelope) =>
+        PayloadGraph payload) =>
         new()
         {
             Links = urlHelper.BuildLinks(version),
@@ -97,48 +97,55 @@ public static class ViewModelMapper
             CreatedAt = version.CreatedAt,
             Name = version.Name,
             Description = version.Description,
-            Payload = version.Payload?.ToViewModel(urlHelper, envelope)
-                      ?? throw new ArgumentNullException(nameof(version.Payload)),
+            Payload = payload.ToViewModel(urlHelper, version.Payload?.Encoded
+                      ?? throw new ArgumentNullException(nameof(version.Payload))),
         };
 
-    public static PayloadModelBase ToViewModel(this Payload payload, IUrlHelper urlHelper,
-        FactorioApi.BlueprintEnvelope envelope, PayloadCache? payloadGraph = null) =>
+    /// <summary>
+    ///     Maps a payload without the children of a book.
+    /// </summary>
+    public static PayloadModelBase ToViewModel(this PayloadGraph payload, IUrlHelper urlHelper, string encoded) =>
+        payload.ToViewModel(urlHelper, encoded, null);
+
+    /// <summary>
+    ///     Maps a payload with all of its descendants, whose encoded strings must be in <paramref name="encodedByHash" />.
+    /// </summary>
+    public static PayloadModelBase ToViewModel(this PayloadGraph payload, IUrlHelper urlHelper,
+        IReadOnlyDictionary<Hash, string> encodedByHash) =>
+        payload.ToViewModel(urlHelper, encodedByHash[payload.Hash], encodedByHash);
+
+    private static PayloadModelBase ToViewModel(this PayloadGraph payload, IUrlHelper urlHelper,
+        string encoded, IReadOnlyDictionary<Hash, string>? encodedByHash) =>
         payload.Type switch
         {
-            PayloadType.Blueprint => payload.ToBlueprintViewModel(urlHelper, envelope),
-            PayloadType.Book => payload.ToBookViewModel(urlHelper, envelope, payloadGraph),
+            PayloadType.Blueprint => new BlueprintPayloadModel
+            {
+                Links = urlHelper.BuildLinks(payload),
+                Hash = payload.Hash,
+                Type = payload.Type,
+                GameVersion = payload.GameVersion,
+                Encoded = encoded,
+                Label = payload.Label,
+                Description = payload.Description,
+                Icons = payload.Icons,
+                Entities = payload.Entities ?? throw new ArgumentNullException(nameof(payload.Entities)),
+                Tiles = payload.Tiles ?? throw new ArgumentNullException(nameof(payload.Tiles)),
+            },
+            PayloadType.Book => new BookPayloadModel
+            {
+                Links = urlHelper.BuildLinks(payload),
+                Hash = payload.Hash,
+                Type = payload.Type,
+                GameVersion = payload.GameVersion,
+                Encoded = encoded,
+                Label = payload.Label,
+                Description = payload.Description,
+                Icons = payload.Icons,
+                Children = encodedByHash != null
+                    ? payload.Children?.Select(c => c.ToViewModel(urlHelper, encodedByHash)) ?? Enumerable.Empty<PayloadModelBase>()
+                    : null,
+            },
             _ => throw new ArgumentOutOfRangeException(nameof(payload.Type)),
-        };
-
-    public static BlueprintPayloadModel ToBlueprintViewModel(this Payload payload, IUrlHelper urlHelper,
-        FactorioApi.BlueprintEnvelope envelope) =>
-        new()
-        {
-            Links = urlHelper.BuildLinks(payload, envelope),
-            Hash = payload.Hash,
-            Type = payload.Type,
-            GameVersion = payload.GameVersion,
-            Encoded = payload.Encoded,
-            Label = envelope.Entity.Label,
-            Description = envelope.Entity.Description,
-            Icons = envelope.Entity.Icons.ToGameIcons(),
-            Entities = envelope.Blueprint?.Entities.ToItemStats() ?? throw new ArgumentNullException(nameof(envelope.Blueprint)),
-            Tiles = envelope.Blueprint?.Tiles.ToItemStats() ?? throw new ArgumentNullException(nameof(envelope.Blueprint)),
-        };
-
-    public static BookPayloadModel ToBookViewModel(this Payload payload, IUrlHelper urlHelper,
-        FactorioApi.BlueprintEnvelope envelope, PayloadCache? payloadGraph) =>
-        new()
-        {
-            Links = urlHelper.BuildLinks(payload, envelope),
-            Hash = payload.Hash,
-            Type = payload.Type,
-            GameVersion = payload.GameVersion,
-            Encoded = payload.Encoded,
-            Label = envelope.Entity.Label,
-            Description = envelope.Entity.Description,
-            Icons = envelope.Entity.Icons.ToGameIcons(),
-            Children = payloadGraph != null ? MapChildren(urlHelper, envelope, payloadGraph) : null,
         };
 
     public static ProblemDetails ToProblem<T>(this T result) =>
@@ -151,11 +158,4 @@ public static class ViewModelMapper
                 { "details", result },
             },
         };
-
-    private static IEnumerable<PayloadModelBase> MapChildren(IUrlHelper urlHelper,
-        FactorioApi.BlueprintEnvelope envelope, PayloadCache payloadGraph) =>
-        envelope.BlueprintBook?.Blueprints?
-            .Where(e => e.Blueprint != null || e.BlueprintBook != null)
-            .Select(e => payloadGraph[e].ToViewModel(urlHelper, e, payloadGraph))
-        ?? Enumerable.Empty<PayloadModelBase>();
 }

@@ -175,6 +175,7 @@ The frontend's API client is generated from the Swagger spec, so accuracy matter
 | `AssetService` | Game icon resolution |
 | `SlugService` | Slug/username validation + availability check |
 | `BlueprintConverter` | Encode/decode Factorio blueprint strings |
+| `PayloadGraphService` | What the API returns about a payload and its children, computed once and kept in blob storage |
 | `FbsrClient` | HTTP client for the `fbsr-wrapper` rendering service |
 | `RenderingQueue` | Singleton. Shares one rendering between concurrent requests, limits how many are created at once |
 | `TempCoverHandle` | RAII handle for the two-phase cover upload (uploaded to temp blob, then promoted on commit) |

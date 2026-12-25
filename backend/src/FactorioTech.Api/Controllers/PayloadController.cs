@@ -23,6 +23,7 @@ public partial class PayloadController : ControllerBase
     private readonly AppDbContext dbContext;
     private readonly ImageService imageService;
     private readonly BuildService buildService;
+    private readonly PayloadGraphService payloadGraphService;
     private readonly BlueprintConverter blueprintConverter;
     private readonly SlugService slugService;
 
@@ -50,18 +51,14 @@ public partial class PayloadController : ControllerBase
         if (payload == null)
             return NotFound();
 
-        var envelope = await blueprintConverter.Decode(payload.Encoded);
-
-        PayloadCache? payloadGraph = null;
-
-        if (includeChildren)
+        if (!includeChildren)
         {
-            payloadGraph = new PayloadCache();
-            payloadGraph.TryAdd(envelope, payload);
-            await payloadGraph.EnsureInitializedGraph(envelope);
+            var payloadGraph = await payloadGraphService.GetGraph(payload);
+            return Ok(payloadGraph.ToViewModel(Url, payload.Encoded));
         }
 
-        return Ok(payload.ToViewModel(Url, envelope, payloadGraph));
+        var (graph, encodedByHash) = await payloadGraphService.GetGraphWithEncoded(payload);
+        return Ok(graph.ToViewModel(Url, encodedByHash));
     }
 
     /// <summary>
@@ -164,9 +161,12 @@ public partial class PayloadController : ControllerBase
         await cache.EnsureInitializedGraph(envelope);
         await buildService.SavePayloadGraph(hash, cache.Values);
 
+        var graph = PayloadGraph.Create(envelope, cache);
+        await payloadGraphService.Save(graph);
+
         return Ok(new CreatePayloadResult
         {
-            Payload = payload.ToViewModel(Url, envelope, cache),
+            Payload = graph.ToViewModel(Url, cache.EncodedByHash()),
             ExtractedSlug =
                 await slugService.Validate(TryValidateModel, envelope.Entity.Label?.ToSlug(), User.GetUserId()),
         });
