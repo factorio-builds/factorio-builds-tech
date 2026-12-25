@@ -8,8 +8,14 @@ public sealed class FakeHttpMessageHandler : HttpMessageHandler
     public List<(HttpMethod Method, Uri Uri, string Body)> Requests { get; } = new();
     public Func<HttpRequestMessage, HttpResponseMessage> Respond { get; set; } = Reject;
 
+    /// <summary>
+    ///     Responses are held back until this completes.
+    /// </summary>
+    public Func<string, Task> Ready { get; set; } = _ => Task.CompletedTask;
+
     public void Reset()
     {
+        Ready = _ => Task.CompletedTask;
         Requests.Clear();
         Respond = Reject;
     }
@@ -17,7 +23,12 @@ public sealed class FakeHttpMessageHandler : HttpMessageHandler
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var body = request.Content == null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken);
-        Requests.Add((request.Method, request.RequestUri!, body));
+        lock (Requests)
+        {
+            Requests.Add((request.Method, request.RequestUri!, body));
+        }
+
+        await Ready(body).WaitAsync(cancellationToken);
         return Respond(request);
     }
 

@@ -159,6 +159,106 @@ public class PayloadEndpointsTests
     }
 
     [Fact]
+    public async Task Rendering_ShouldBeRequestedOnce_ByConcurrentRequests()
+    {
+        var (client, _) = await api.CreateUser();
+        var hash = await client.CreatePayload();
+        api.RendererReturns(TestImage.Png(10, 10));
+        var release = new TaskCompletionSource();
+        api.Renderer.Ready = _ => release.Task;
+
+        var images = Enumerable.Range(0, 10).Select(_ => client.GetAsync($"/images/renderings/{hash}")).ToArray();
+        // a cover that is cropped from the rendering needs it too
+        var build = client.PostAsync("/builds", ApiClientExtensions.BuildFormWithoutCover(hash).With("cover.hash", hash));
+        await RendererWasAsked(1);
+        await Task.Delay(500);
+        release.SetResult();
+
+        foreach (var image in images)
+        {
+            await image.ShouldReturn(HttpStatusCode.OK);
+        }
+
+        await build.ShouldReturn(HttpStatusCode.Created);
+        api.Renderer.Requests.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task Rendering_ShouldBeFinished_WhenTheClientThatStartedItDisconnects()
+    {
+        var (client, _) = await api.CreateUser();
+        var hash = await client.CreatePayload();
+        api.RendererReturns(TestImage.Png(10, 10));
+        var release = new TaskCompletionSource();
+        api.Renderer.Ready = _ => release.Task;
+
+        using var disconnect = new CancellationTokenSource();
+        var first = client.GetAsync($"/images/renderings/{hash}", disconnect.Token);
+        await RendererWasAsked(1);
+        var second = client.GetAsync($"/images/renderings/{hash}");
+        await Task.Delay(200);
+        await disconnect.CancelAsync();
+        release.SetResult();
+
+        await second.ShouldReturn(HttpStatusCode.OK);
+        await first.Awaiting(r => r).Should().ThrowAsync<OperationCanceledException>();
+        api.Renderer.Requests.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task Renderings_ShouldBeLimited_WithoutWaitingForASlowOne()
+    {
+        var (client, _) = await api.CreateUser();
+        api.RendererReturns(TestImage.Png(10, 10));
+        var stored = await client.CreatePayload();
+        await client.GetAsync($"/images/renderings/{stored}").ShouldReturn(HttpStatusCode.OK);
+
+        var slowBlueprint = await UniqueBlueprint.Encode();
+        var slowHash = await client.CreatePayload(slowBlueprint);
+        var hashes = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => client.CreatePayload()));
+        var release = new TaskCompletionSource();
+        int active = 0, most = 0;
+        api.Renderer.Ready = async body =>
+        {
+            lock (hashes)
+            {
+                most = Math.Max(most, ++active);
+            }
+
+            var blueprint = JsonSerializer.Deserialize<JsonElement>(body).GetProperty("blueprint").GetString();
+            await (blueprint == slowBlueprint ? release.Task : Task.Delay(50));
+
+            lock (hashes)
+            {
+                active--;
+            }
+        };
+
+        var slow = client.GetAsync($"/images/renderings/{slowHash}");
+        await RendererWasAsked(2); // the first one was the stored rendering
+
+        await client.GetAsync($"/images/renderings/{stored}").ShouldReturn(HttpStatusCode.OK);
+        foreach (var other in hashes.Select(hash => client.GetAsync($"/images/renderings/{hash}")).ToArray())
+        {
+            await other.ShouldReturn(HttpStatusCode.OK);
+        }
+
+        most.Should().Be(AppConfig.Rendering.MaxConcurrentRequests);
+        slow.IsCompleted.Should().BeFalse();
+        release.SetResult();
+        await slow.ShouldReturn(HttpStatusCode.OK);
+    }
+
+    private async Task RendererWasAsked(int times)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        while (api.Renderer.Requests.Count < times)
+        {
+            await Task.Delay(10, timeout.Token);
+        }
+    }
+
+    [Fact]
     public async Task Rendering_ShouldBeScaledDown_WhenItIsTooLarge()
     {
         api.RendererReturns(TestImage.Png(2880, 1000));
