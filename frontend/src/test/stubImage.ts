@@ -7,6 +7,7 @@ interface IStubImageOptions {
 }
 
 interface IStubbedImage {
+  src: string
   settle: (outcome: "load" | "error") => void
 }
 
