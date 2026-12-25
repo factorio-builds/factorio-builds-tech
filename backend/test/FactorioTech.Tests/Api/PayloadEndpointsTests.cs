@@ -277,7 +277,7 @@ public class PayloadEndpointsTests
         var (client, _) = await api.CreateUser();
         var hash = await client.CreatePayload();
 
-        var image = Image.Load(await client.GetByteArrayAsync($"/images/renderings/{hash}?width=100"));
+        var image = Image.Load(await client.GetByteArrayAsync($"/images/renderings/{hash}?width=100&format=jpg&quality=75"));
 
         image.Size().Should().Be(new Size(100, 50));
     }
