@@ -9,6 +9,7 @@ import { SSRProvider } from "@react-aria/ssr"
 import type { ReactNode } from "react"
 import { Provider as ReduxProvider } from "react-redux"
 import { useEffect, useMemo, useState } from "react"
+import fontsCss from "../design/fonts/fonts.css?inline"
 import { getCssText, globalStyles } from "../design/stitches.config"
 import { mediaStyles, MediaContextProvider } from "../design/styles/media"
 import { makeStore } from "../redux/store"
@@ -37,11 +38,6 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       { rel: "icon", type: "image/png", sizes: "16x16", href: "/favicon-16x16.png" },
       { rel: "manifest", href: "/site.webmanifest" },
       { rel: "mask-icon", href: "/safari-pinned-tab.svg", color: "#1a161d" },
-      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;700&family=JetBrains+Mono&display=swap",
-      },
     ],
   }),
   component: RootComponent,
@@ -91,6 +87,7 @@ function RootDocument({ children }: { children: ReactNode }) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: publicConfigScript() }} />
         <HeadContent />
+        <style id="fonts" dangerouslySetInnerHTML={{ __html: fontsCss }} />
         <style
           id="fresnel-media"
           dangerouslySetInnerHTML={{ __html: mediaStyles }}
