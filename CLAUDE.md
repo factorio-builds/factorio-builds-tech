@@ -13,6 +13,19 @@ Monorepo with three deployable components plus infra:
 
 The full stack runs locally via `docker-compose up --detach --build --remove-orphans`. See `README.md` for OAuth/cert setup.
 
+## Commands
+
+Run frontend commands through `scripts/frontend.sh`. It changes to `frontend/` and puts the Node version of `.nvmrc` on the `PATH`, with its npm 10 (npm 11 rejects the lockfile):
+
+```bash
+scripts/frontend.sh npm ci
+scripts/frontend.sh npm run type-check
+scripts/frontend.sh npm test                     # all unit tests
+scripts/frontend.sh npx vitest run src/utils     # some of them
+```
+
+Don't use `npx -p node@22`, which adds several seconds to every command.
+
 ## Architecture references
 
 Read the relevant doc before making non-trivial changes in a component:
