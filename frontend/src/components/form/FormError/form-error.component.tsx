@@ -3,7 +3,7 @@ import { HttpError } from "../../../utils/http"
 import * as S from "./form-error.styles"
 
 interface IFormErrorProps {
-  error: HttpError
+  error: Error
   message?: string
 }
 
@@ -11,6 +11,10 @@ const FormError = (props: IFormErrorProps): JSX.Element => {
   const message = useMemo(() => {
     if (props.message) {
       return `Error: ${props.message}`
+    }
+
+    if (!(props.error instanceof HttpError)) {
+      return "Error: could not reach the server. Nothing you entered is lost: check your connection and try again."
     }
 
     if (props.error.response.status === 401) {

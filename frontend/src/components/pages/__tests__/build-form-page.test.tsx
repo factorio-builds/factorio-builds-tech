@@ -1,3 +1,4 @@
+import { onlineManager } from "@tanstack/react-query"
 import { act, screen, waitFor } from "@testing-library/react"
 import { http, HttpResponse } from "msw"
 import {
@@ -93,6 +94,31 @@ function captureForm(method: "post" | "patch", url: string) {
   return forms
 }
 
+const unreachable =
+  "Error: could not reach the server. Nothing you entered is lost: check your connection and try again."
+
+type TLoseConnection = (method: "put" | "post", url: string) => () => void
+
+const connectionLosses: Array<[string, TLoseConnection]> = [
+  [
+    "the request fails",
+    (method, url) => {
+      server.use(http[method](url, () => HttpResponse.error()))
+      return () => {}
+    },
+  ],
+  [
+    "the browser is offline",
+    (method, url) => {
+      server.use(http[method](url, () => HttpResponse.error()))
+      act(() => onlineManager.setOnline(false))
+      return () => act(() => onlineManager.setOnline(true))
+    },
+  ],
+]
+
+afterEach(() => onlineManager.setOnline(true))
+
 describe("pasting a blueprint string", () => {
   it("cannot continue with something else", async () => {
     await paste("not a blueprint")
@@ -146,6 +172,26 @@ describe("pasting a blueprint string", () => {
 
     expect(await screen.findByText(message)).toBeInTheDocument()
   })
+
+  it.each(connectionLosses)(
+    "keeps the string and can continue later when %s",
+    async (_, loseConnection) => {
+      vi.spyOn(console, "error").mockImplementation(() => {})
+      const restoreConnection = loseConnection("put", api("/payloads"))
+      const { user } = await paste(single)
+
+      await user.click(button("Continue"))
+
+      expect(await screen.findByText(unreachable)).toBeInTheDocument()
+      expect(screen.getByRole("textbox")).toHaveValue(single)
+
+      restoreConnection()
+      acceptPayload()
+      await user.click(button("Continue"))
+
+      expect(await screen.findByLabelText(/^Title/)).toHaveValue("Solar field")
+    }
+  )
 })
 
 describe("creating a build", () => {
@@ -246,6 +292,35 @@ describe("creating a build", () => {
     expect(currentUrl()).toBe("/build/create")
   })
 
+  it.each(connectionLosses)(
+    "keeps the form and can be saved later when %s",
+    async (_, loseConnection) => {
+      const { user, currentUrl } = await openSavableForm()
+      await user.click(screen.getByLabelText(/^Title/))
+      await user.paste(" v2")
+      await waitFor(() => expect(button("Save build")).toBeEnabled())
+      const restoreConnection = loseConnection("post", api("/builds"))
+
+      await user.click(button("Save build"))
+
+      expect(await screen.findByText(unreachable)).toBeInTheDocument()
+      expect(screen.getByLabelText(/^Title/)).toHaveValue("Solar field v2")
+      expect(screen.getByLabelText("Description")).toHaveValue("Day and night")
+
+      restoreConnection()
+      const forms = captureForm("post", api("/builds"))
+      await waitFor(() => expect(button("Save build")).toBeEnabled())
+      await user.click(button("Save build"))
+
+      await waitFor(() => expect(currentUrl()).toBe("/alice/solar-field"))
+      expect(forms).toHaveLength(1)
+      expect(forms[0]).toMatchObject({
+        title: "Solar field v2",
+        description: "Day and night",
+      })
+    }
+  )
+
   it("goes to the cover page without saving", async () => {
     const forms = captureForm("post", api("/builds"))
     const { user } = await openSavableForm()
@@ -327,5 +402,31 @@ describe("editing a build", () => {
     expect(
       Object.keys(forms[0]).filter((key) => key.startsWith("cover"))
     ).toEqual([])
+  })
+
+  it("keeps the changes and can be saved later when the request fails", async () => {
+    const payload = blueprintPayload()
+    const build = fullBuild(payload)
+    servePayload(payload)
+    server.use(http.patch(build._links.self.href, () => HttpResponse.error()))
+    const { user, currentUrl } = await renderWithProviders(
+      <BuildFormPage type="EDIT" build={build} />,
+      { preloadedState: loggedIn, url: "/alice/solar-field/edit" }
+    )
+    await user.click(await screen.findByLabelText(/^Title/))
+    await user.paste(" v2")
+    await waitFor(() => expect(button("Save build")).toBeEnabled())
+
+    await user.click(button("Save build"))
+
+    expect(await screen.findByText(unreachable)).toBeInTheDocument()
+    expect(screen.getByLabelText(/^Title/)).toHaveValue("Solar field v2")
+
+    const forms = captureForm("patch", build._links.self.href)
+    await waitFor(() => expect(button("Save build")).toBeEnabled())
+    await user.click(button("Save build"))
+
+    await waitFor(() => expect(currentUrl()).toBe("/alice/solar-field"))
+    expect(forms[0]).toMatchObject({ title: "Solar field v2" })
   })
 })

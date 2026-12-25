@@ -4,7 +4,7 @@ import { Form, Formik } from "formik"
 import { useRouter } from "../../../lib/router"
 import { useAppSelector } from "../../../redux/store"
 import { IFullBuild, IFullPayload, IThinBuild } from "../../../types/models"
-import { http, HttpError } from "../../../utils/http"
+import { http } from "../../../utils/http"
 import Container from "../../ui/Container"
 import LayoutDefault from "../../ui/LayoutDefault"
 import {
@@ -61,7 +61,9 @@ const BuildFormPage: React.FC<TBuildFormPage> = (props) => {
 
   const payloadData = step1Payload ?? payloadQuery.data
 
-  const postPatchMutation = useMutation<IThinBuild, HttpError, FormData>({
+  const postPatchMutation = useMutation<IThinBuild, Error, FormData>({
+    // fail while offline, instead of silently waiting for a connection
+    networkMode: "always",
     mutationFn: async (data) => {
       const url =
         props.type === "CREATE" ? "/builds" : props.build._links.self.href
