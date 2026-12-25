@@ -253,7 +253,11 @@ export interface paths {
       }
       responses: {
         /** The build was added to the user's favorites */
-        204: never
+        200: {
+          content: {
+            "application/json": components["schemas"]["FollowerCountModel"]
+          }
+        }
         /** The request is malformed or invalid */
         400: unknown
         /** Unauthorized */
@@ -279,7 +283,11 @@ export interface paths {
       }
       responses: {
         /** The build was removed from the user's favorites */
-        204: never
+        200: {
+          content: {
+            "application/json": components["schemas"]["FollowerCountModel"]
+          }
+        }
         /** The request is malformed or invalid */
         400: unknown
         /** Unauthorized */
@@ -854,6 +862,10 @@ export interface components {
        * If unset (`null`), the existing value will not be changed.
        */
       cover?: components["schemas"]["CoverRequest"] | null
+    }
+    FollowerCountModel: {
+      /** The number of users who have added the build to their favorites. */
+      count: number
     }
     FullBuildLinks: {
       /** The absolute URL of this build's full details. */
