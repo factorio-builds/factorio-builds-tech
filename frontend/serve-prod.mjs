@@ -7,6 +7,7 @@ import { createReadStream, statSync, existsSync } from "node:fs"
 import { createGzip } from "node:zlib"
 import { extname, join } from "node:path"
 import { fileURLToPath } from "node:url"
+import { pipeline } from "node:stream/promises"
 import server from "./dist/server/server.js"
 
 const here = fileURLToPath(new URL(".", import.meta.url))
@@ -33,6 +34,14 @@ function shouldCompress(ext) {
   return [".js", ".mjs", ".css", ".html", ".json", ".svg"].includes(ext)
 }
 
+// Unlike pipe(), pipeline() closes the file when the client disconnects, and
+// catches read errors, which would otherwise end the process.
+function send(...streams) {
+  pipeline(...streams).catch((err) => {
+    if (err.code !== "ERR_STREAM_PREMATURE_CLOSE") console.error(err)
+  })
+}
+
 function serveStaticFile(filePath, req, res) {
   try {
     const stat = statSync(filePath)
@@ -51,10 +60,10 @@ function serveStaticFile(filePath, req, res) {
         "content-encoding": "gzip",
         vary: "accept-encoding",
       })
-      createReadStream(filePath).pipe(createGzip()).pipe(res)
+      send(createReadStream(filePath), createGzip(), res)
     } else {
       res.writeHead(200, { ...baseHeaders, "content-length": stat.size })
-      createReadStream(filePath).pipe(res)
+      send(createReadStream(filePath), res)
     }
     return true
   } catch {
@@ -63,7 +72,14 @@ function serveStaticFile(filePath, req, res) {
 }
 
 createServer(async (req, res) => {
-  const url = new URL(req.url ?? "/", `http://${req.headers.host}`)
+  const base = `http://${req.headers.host}`
+  // An exception in this async handler ends the process. "//" and a bad Host
+  // header are enough to make new URL() throw.
+  if (!URL.canParse(req.url, base)) {
+    res.writeHead(400).end()
+    return
+  }
+  const url = new URL(req.url, base)
 
   // 1) /assets/* → client bundle
   if (url.pathname.startsWith("/assets/")) {
