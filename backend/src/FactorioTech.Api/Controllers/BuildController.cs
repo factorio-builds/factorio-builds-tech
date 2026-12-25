@@ -20,7 +20,7 @@ namespace FactorioTech.Api.Controllers;
 public partial class BuildController : ControllerBase
 {
     private readonly AppDbContext dbContext;
-    private readonly BlueprintConverter blueprintConverter;
+    private readonly PayloadGraphService payloadGraphService;
     private readonly BuildService buildService;
     private readonly FollowerService followerService;
     private readonly ImageService imageService;
@@ -107,8 +107,8 @@ public partial class BuildController : ControllerBase
         if (build?.LatestVersion?.Payload == null)
             return NotFound();
 
-        var envelope = await blueprintConverter.Decode(build.LatestVersion.Payload.Encoded);
-        return Ok(build.ToFullViewModel(Url, envelope, currentUserIsFollower));
+        var payload = await payloadGraphService.GetGraph(build.LatestVersion.Payload);
+        return Ok(build.ToFullViewModel(Url, payload, currentUserIsFollower));
     }
 
     /// <summary>

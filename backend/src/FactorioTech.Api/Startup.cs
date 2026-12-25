@@ -176,6 +176,7 @@ public class Startup
         services.AddSingleton<RenderingQueue>();
         services.AddTransient<BlueprintConverter>();
         services.AddTransient<BuildService>();
+        services.AddTransient<PayloadGraphService>();
         services.AddTransient<FollowerService>();
         services.AddTransient<ImageService>();
         services.AddTransient<AssetService>();

@@ -37,4 +37,10 @@ public sealed class PayloadCache : Dictionary<FactorioApi.BlueprintEnvelope, Pay
         TryAdd(envelope, payload);
         return payload;
     }
+
+    /// <summary>
+    ///     The same blueprint can be in a book more than once.
+    /// </summary>
+    public IReadOnlyDictionary<Hash, string> EncodedByHash() =>
+        Values.DistinctBy(p => p.Hash).ToDictionary(p => p.Hash, p => p.Encoded);
 }

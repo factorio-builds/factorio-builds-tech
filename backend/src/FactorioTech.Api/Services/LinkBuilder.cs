@@ -108,7 +108,7 @@ public static class LinkBuilder
             })),
         };
 
-    public static PayloadLinks BuildLinks(this IUrlHelper urlHelper, Payload payload, FactorioApi.BlueprintEnvelope envelope) =>
+    public static PayloadLinks BuildLinks(this IUrlHelper urlHelper, PayloadGraph payload) =>
         new()
         {
             Self = new(urlHelper.ActionLink(nameof(PayloadController.GetDetails), "Payload", new
@@ -122,11 +122,11 @@ public static class LinkBuilder
                 hash = payload.Hash,
             })),
 
-            Rendering = envelope.Blueprint != null
+            Rendering = payload.Entities != null
                 ? new(urlHelper.AbsolueUrl($"images/renderings/{payload.Hash}"))
                 : null,
 
-            DeleteRendering = envelope.Blueprint != null && urlHelper.ActionContext.HttpContext.User.CanDeleteRendering(payload)
+            DeleteRendering = payload.Entities != null && urlHelper.ActionContext.HttpContext.User.CanDeleteRendering()
                 ? new(urlHelper.ActionLink(nameof(PayloadController.DeleteRendering), "Payload", new { hash = payload.Hash, }), HttpMethod.Delete)
                 : null,
         };

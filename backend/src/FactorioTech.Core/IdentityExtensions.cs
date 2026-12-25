@@ -36,6 +36,6 @@ public static class IdentityExtensions
     public static bool CanDelete(this ClaimsPrincipal principal, Build build) =>
         principal.IsInRole(Role.Administrator);
 
-    public static bool CanDeleteRendering(this ClaimsPrincipal principal, Payload payload) =>
+    public static bool CanDeleteRendering(this ClaimsPrincipal principal) =>
         principal.IsInRole(Role.Administrator);
 }
