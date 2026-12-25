@@ -4,8 +4,9 @@
 // http.Server to the standard Web fetch handler the build emits.
 import { createServer } from "node:http"
 import { createReadStream, statSync, existsSync } from "node:fs"
-import { createGzip } from "node:zlib"
+import { constants, createGzip } from "node:zlib"
 import { extname, join } from "node:path"
+import { Readable } from "node:stream"
 import { fileURLToPath } from "node:url"
 import { pipeline } from "node:stream/promises"
 import server from "./dist/server/server.js"
@@ -71,6 +72,17 @@ function serveStaticFile(filePath, req, res) {
   }
 }
 
+// Only HTML: a page is the same for every visitor, but /api/auth/me returns the
+// access token, and the size of a compressed secret can give it away (BREACH).
+function isHtml(response) {
+  return response.headers.get("content-type")?.startsWith("text/html") ?? false
+}
+
+function acceptsGzip(req) {
+  const accepted = req.headers["accept-encoding"] ?? ""
+  return /\bgzip\b(?!\s*;\s*q=0(\.0*)?\s*(,|$))/.test(accepted)
+}
+
 createServer(async (req, res) => {
   const base = `http://${req.headers.host}`
   // An exception in this async handler ends the process. "//" and a bad Host
@@ -116,19 +128,32 @@ createServer(async (req, res) => {
     const responseHeaders = Object.fromEntries(response.headers)
     const cookies = response.headers.getSetCookie()
     if (cookies.length > 0) responseHeaders["set-cookie"] = cookies
-    res.writeHead(response.status, responseHeaders)
-    if (response.body) {
-      const reader = response.body.getReader()
-      while (true) {
-        const { done, value } = await reader.read()
-        if (done) break
-        res.write(value)
+    const body = response.body ? [Readable.fromWeb(response.body)] : []
+    if (isHtml(response)) {
+      const vary = response.headers.get("vary")
+      responseHeaders.vary = vary ? `${vary}, accept-encoding` : "accept-encoding"
+      if (
+        response.body &&
+        req.method !== "HEAD" &&
+        !response.headers.has("content-encoding") &&
+        acceptsGzip(req)
+      ) {
+        delete responseHeaders["content-length"]
+        responseHeaders["content-encoding"] = "gzip"
+        // without the flush, zlib would hold back the parts of a streamed page
+        body.push(createGzip({ flush: constants.Z_SYNC_FLUSH }))
       }
     }
-    res.end()
+    res.writeHead(response.status, responseHeaders)
+    if (body.length > 0) await pipeline(...body, res)
+    else res.end()
   } catch (err) {
+    // the client left
+    if (err.code === "ERR_STREAM_PREMATURE_CLOSE") return
     console.error(err)
-    if (!res.headersSent) res.writeHead(500)
+    // cut the connection, or a broken page would look like a complete one
+    if (res.headersSent) return res.destroy()
+    res.writeHead(500)
     res.end(String(err))
   }
 }).listen(port, () => {

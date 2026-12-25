@@ -4,9 +4,47 @@ import fs from "node:fs"
 import net from "node:net"
 import os from "node:os"
 import path from "node:path"
+import { gunzipSync, gzipSync } from "node:zlib"
 
 // Stands in for the build, which the tests run without.
-const APP = `export default { fetch: () => new Response("page") }`
+const APP = `
+  const html = { "content-type": "text/html; charset=utf-8" }
+  const page = "<p>solar field</p>".repeat(200)
+  let state = "rendering"
+  let rendered = 0
+
+  const routes = {
+    "/": () => new Response(page, { headers: { ...html, "content-length": page.length } }),
+    "/login": () => {
+      const headers = new Headers(html)
+      headers.append("set-cookie", "a=1")
+      headers.append("set-cookie", "b=2")
+      return new Response(page, { headers })
+    },
+    "/json": () => Response.json({ page }),
+    "/encoded": () => new Response("br", { headers: { ...html, "content-encoding": "br" } }),
+    "/not-modified": () => new Response(null, { status: 304, headers: html }),
+    // sends the first part and never the rest
+    "/unfinished": () => new Response(new ReadableStream({
+      start: (page) => page.enqueue(Buffer.from("<p>first part</p>")),
+      cancel: () => { state = "cancelled" },
+    }), { headers: html }),
+    "/broken": () => new Response(new ReadableStream({
+      start: (page) => page.enqueue(Buffer.from("<p>first part</p>")),
+      pull: (page) => page.error(new Error("render failed")),
+    }, { highWaterMark: 2 }), { headers: html }),
+    "/large": () => new Response(new ReadableStream({
+      pull: (page) => {
+        page.enqueue(Buffer.alloc(1_000_000))
+        if (++rendered === 100) page.close()
+      },
+    }), { headers: html }),
+    "/state": () => new Response(state),
+    "/rendered": () => new Response(String(rendered)),
+  }
+
+  export default { fetch: (request) => routes[new URL(request.url).pathname]() }
+`
 
 let dir: string
 let port: number
@@ -35,8 +73,40 @@ function send(request: string, { hangUp = false } = {}): Promise<string> {
   })
 }
 
-const get = (target: string, host = "localhost") =>
+const raw = (target: string, host = "localhost") =>
   `GET ${target} HTTP/1.1\r\nHost: ${host}\r\nConnection: close\r\n\r\n`
+
+interface Options {
+  method?: string
+  encoding?: string
+  /** 1.0 leaves out the chunk sizes, so that the rest is the body as is. */
+  version?: string
+}
+
+function open(
+  target: string,
+  { method = "GET", encoding = "gzip", version = "1.0" }: Options = {}
+): net.Socket {
+  const socket = net.connect(port, "127.0.0.1")
+  socket.write(
+    `${method} ${target} HTTP/${version}\r\nHost: localhost\r\nConnection: close\r\nAccept-Encoding: ${encoding}\r\n\r\n`
+  )
+  return socket
+}
+
+async function get(target: string, options?: Options) {
+  const chunks: Buffer[] = []
+  for await (const chunk of open(target, options)) chunks.push(chunk)
+  const response = Buffer.concat(chunks)
+  const end = response.indexOf("\r\n\r\n")
+
+  return {
+    head: response.subarray(0, end).toString().toLowerCase(),
+    body: response.subarray(end + 4),
+  }
+}
+
+const PAGE = "<p>solar field</p>".repeat(200)
 
 describe("serve-prod", () => {
   beforeEach(async () => {
@@ -69,19 +139,102 @@ describe("serve-prod", () => {
   })
 
   it.each([
-    ["a target of //", get("//")],
-    ["a target that is not a URL", get("http://[/")],
-    ["a Host header that is not a host", get("/", "a b")],
-    ["an empty Host header", get("/", "")],
+    ["a target of //", raw("//")],
+    ["a target that is not a URL", raw("http://[/")],
+    ["a Host header that is not a host", raw("/", "a b")],
+    ["an empty Host header", raw("/", "")],
   ])("answers 400 to %s and stays up", async (_, request) => {
     expect(await send(request)).toMatch(/^HTTP\/1\.1 400 /)
-    expect(await send(get("/"))).toMatch(/^HTTP\/1\.1 200 /)
+    expect(await send(raw("/"))).toMatch(/^HTTP\/1\.1 200 /)
   })
 
   it("closes a file when the client hangs up", async () => {
     for (let i = 0; i < 80; i++) {
-      await send(get("/large.bin"), { hangUp: true })
+      await send(raw("/large.bin"), { hangUp: true })
     }
-    expect(await send(get("/"))).toMatch(/^HTTP\/1\.1 200 /)
+    expect(await send(raw("/"))).toMatch(/^HTTP\/1\.1 200 /)
+  })
+
+  it("compresses a page", async () => {
+    const { head, body } = await get("/")
+
+    expect(head).toContain("content-encoding: gzip")
+    expect(head).toContain("vary: accept-encoding")
+    expect(head).not.toContain("content-length")
+    expect(gunzipSync(body).toString()).toBe(PAGE)
+  })
+
+  it.each(["", "br", "gzip;q=0", "gzip; q=0.0, br"])(
+    "does not compress for a client that accepts %j",
+    async (encoding) => {
+      const { head, body } = await get("/", { encoding })
+
+      expect(head).not.toContain("content-encoding")
+      expect(head).toContain("vary: accept-encoding")
+      expect(body.toString()).toBe(PAGE)
+    }
+  )
+
+  it.each([
+    ["JSON, which can hold an access token", "/json", "GET"],
+    ["an answer to HEAD", "/", "HEAD"],
+    ["an answer without a body", "/not-modified", "GET"],
+  ])("does not compress %s", async (_, target, method) => {
+    const { head } = await get(target, { method })
+    expect(head).not.toContain("content-encoding")
+  })
+
+  it("does not compress twice", async () => {
+    const { head, body } = await get("/encoded")
+    expect(head).toContain("content-encoding: br")
+    expect(body.toString()).toBe("br")
+  })
+
+  it("keeps every cookie", async () => {
+    const { head } = await get("/login")
+    expect(head).toContain("content-encoding: gzip")
+    expect(head).toContain("set-cookie: a=1\r\nset-cookie: b=2")
+  })
+
+  it("sends each part of a page as soon as it is rendered", async () => {
+    const socket = open("/unfinished")
+    const part = gzipSync("").subarray(0, 4)
+    let response = Buffer.alloc(0)
+    for await (const chunk of socket) {
+      response = Buffer.concat([response, chunk])
+      const start = response.indexOf(part)
+      if (start === -1 || response.length < start + 20) continue
+      const text = gunzipSync(response.subarray(start), {
+        finishFlush: 2, // Z_SYNC_FLUSH accepts an unfinished page
+      }).toString()
+      expect(text).toBe("<p>first part</p>")
+      break
+    }
+  })
+
+  it("stops rendering when the client hangs up", async () => {
+    const socket = open("/unfinished")
+    await new Promise((resolve) => socket.once("data", resolve))
+    socket.destroy()
+
+    await vi.waitFor(async () => {
+      expect((await get("/state")).body.toString()).toBe("cancelled")
+    })
+  })
+
+  it("waits for a slow client", async () => {
+    const socket = open("/large", { encoding: "" })
+    await new Promise((resolve) => socket.once("readable", resolve))
+
+    const { body } = await get("/rendered")
+    socket.destroy()
+    expect(Number(body)).toBeLessThan(50)
+  })
+
+  it("cuts the connection when a page breaks halfway", async () => {
+    const { body } = await get("/broken", { version: "1.1" })
+    // the end marker of a complete response
+    expect(body.toString("latin1")).not.toMatch(/0\r\n\r\n$/)
+    expect((await get("/")).head).toContain("200 ok")
   })
 })
