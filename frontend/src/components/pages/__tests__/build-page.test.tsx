@@ -338,6 +338,40 @@ describe("BuildPage", () => {
     expect(screen.getByText("Nested")).toBeInTheDocument()
   })
 
+  it("loads the string of a blueprint in a book once it is expanded", async () => {
+    const payload = bookPayload([blueprintPayload({ hash: "1" })])
+    servePayload(payload)
+    const requests: string[] = []
+    server.use(
+      http.get(api(`/payloads/${payload.hash}`), ({ request }) => {
+        requests.push(request.url)
+        return HttpResponse.json(payload)
+      }),
+      http.get(api("/payloads/1/raw"), ({ request }) => {
+        requests.push(request.url)
+        return HttpResponse.text("string of 1")
+      })
+    )
+    const { user } = await renderWithProviders(
+      <Page build={fullBuild(payload)} />,
+      { url: "/alice/solar-field?tab=blueprints" }
+    )
+    const expandButton = await screen.findByRole("button", { name: "expand" })
+    expect(requests).toEqual([
+      `${payload._links.self.href}?include_children=true&include_encoded=false`,
+    ])
+
+    await user.click(expandButton)
+    const copyButton = activeTab().getByRole("button", {
+      name: "Copy to clipboard",
+    })
+    await waitFor(() => expect(copyButton).toBeEnabled())
+    await user.click(copyButton)
+
+    expect(await navigator.clipboard.readText()).toBe("string of 1")
+    expect(requests).toHaveLength(2)
+  })
+
   it("loads the render of a blueprint once it is expanded", async () => {
     const { instances } = stubImage({ outcome: "pending" })
     const renders = () =>

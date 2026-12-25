@@ -11,6 +11,11 @@ export const api = (path: string): string =>
 
 export function servePayload(payload: IFullPayload): void {
   server.use(
-    http.get(api(`/payloads/${payload.hash}`), () => HttpResponse.json(payload))
+    http.get(api(`/payloads/${payload.hash}`), () =>
+      HttpResponse.json(payload)
+    ),
+    http.get(api("/payloads/:hash/raw"), ({ params }) =>
+      HttpResponse.text(`string of ${params.hash}`)
+    )
   )
 }
