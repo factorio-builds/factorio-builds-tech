@@ -16,4 +16,26 @@ test.describe("about page", () => {
       "https://github.com/factorio-builds/factorio-builds-tech"
     )
   })
+
+  test("gets its fonts and styles from the site", async ({ page }) => {
+    const urls: string[] = []
+    page.on("request", (request) => {
+      if (["font", "stylesheet"].includes(request.resourceType())) {
+        urls.push(request.url())
+      }
+    })
+    await page.goto("/about")
+
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          [...document.fonts].some(
+            (font) => /DM Sans/.test(font.family) && font.status === "loaded"
+          )
+        )
+      )
+      .toBe(true)
+    const { origin } = new URL(page.url())
+    expect(urls.filter((url) => !url.startsWith(origin))).toEqual([])
+  })
 })
