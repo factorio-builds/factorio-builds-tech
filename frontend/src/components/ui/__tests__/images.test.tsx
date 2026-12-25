@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { fireEvent, screen } from "@testing-library/react"
+import { act, fireEvent, screen } from "@testing-library/react"
 import { renderWithProviders } from "../../../test/renderWithProviders"
 import { stubImage } from "../../../test/stubImage"
 import BuildImage from "../BuildImage"
@@ -67,6 +67,29 @@ describe("BuildImage", () => {
     fireEvent.online(window)
 
     expect(container.querySelector("img")).not.toBeNull()
+  })
+
+  it("tries a failed image again a few times, then gives up", async () => {
+    const { container } = await renderWithProviders(
+      <BuildImage image={cover} sizes="400px" />
+    )
+    const image = () => container.querySelector("img")
+    vi.useFakeTimers()
+    try {
+      for (const seconds of [2, 10, 60]) {
+        fireEvent.error(image()!)
+        act(() => void vi.advanceTimersByTime(seconds * 1000 - 1))
+        expect(image()).toBeNull()
+        act(() => void vi.advanceTimersByTime(1))
+        expect(image()).not.toBeNull()
+      }
+
+      fireEvent.error(image()!)
+      act(() => void vi.advanceTimersByTime(3_600_000))
+      expect(image()).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it.each([
