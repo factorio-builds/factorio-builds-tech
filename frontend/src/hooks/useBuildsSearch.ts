@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query"
+import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { useAppSelector } from "../redux/store"
 import type { IStoreFiltersState } from "../redux/reducers/filters"
 import type { SearchResponse } from "../types"
@@ -40,5 +40,8 @@ export function buildsSearchQuery(params: BuildsSearchParams) {
 
 export function useBuildsSearch() {
   const filters = useAppSelector((s) => s.filters)
-  return useQuery(buildsSearchQuery(toBuildsSearchParams(filters)))
+  return useQuery({
+    ...buildsSearchQuery(toBuildsSearchParams(filters)),
+    placeholderData: keepPreviousData,
+  })
 }
