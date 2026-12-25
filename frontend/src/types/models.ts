@@ -28,6 +28,7 @@ export type ICreateVersionRequest = schemas["CreateVersionRequest"]
 export type IEditBuildRequest = schemas["EditBuildRequest"]
 
 export type ICreatePayloadResult = schemas["CreatePayloadResult"]
+export type IFollowerCount = schemas["FollowerCountModel"]
 export type IProblemDetails = schemas["ProblemDetails"]
 
 export interface IStoreUser {
