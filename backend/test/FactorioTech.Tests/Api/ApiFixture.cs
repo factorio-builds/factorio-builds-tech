@@ -31,6 +31,15 @@ public class ApiCollection : ICollectionFixture<ApiFixture>
 }
 
 /// <summary>
+///     Has an API of its own. The tests of a collection run one after another, so these run next to the others.
+/// </summary>
+[CollectionDefinition(Name)]
+public class PayloadGraphCollection : ICollectionFixture<ApiFixture>
+{
+    public const string Name = "PayloadGraph";
+}
+
+/// <summary>
 ///     Runs the real API against PostgreSQL and Azurite containers. Only the renderer and the signing keys
 ///     of the identity server are replaced. The database is shared, so tests create their own users and
 ///     must not depend on the total number of builds.

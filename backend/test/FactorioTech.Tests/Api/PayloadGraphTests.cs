@@ -14,7 +14,7 @@ using Xunit;
 
 namespace FactorioTech.Tests.Api;
 
-[Collection(ApiCollection.Name)]
+[Collection(PayloadGraphCollection.Name)]
 [Trait("Type", "Slow")]
 public class PayloadGraphTests
 {
