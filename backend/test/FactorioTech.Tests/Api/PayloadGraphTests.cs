@@ -188,6 +188,33 @@ public class PayloadGraphTests
         await service.Invoking(s => s.Save(graph)).Should().NotThrowAsync();
     }
 
+    [Fact]
+    public async Task Build_ShouldBeTheSame_WhenItsGraphIsNotStored()
+    {
+        var (client, user) = await api.CreateUser();
+        var hash = await client.CreatePayload(await EncodeBook());
+        await client.PostAsync("/builds", ApiClientExtensions.BuildForm(hash)).ShouldReturn(HttpStatusCode.Created);
+        var url = $"/builds/{user.UserName}/my-build?include_encoded=false";
+
+        var stored = await client.GetStringAsync(url);
+        await StoredGraph(hash).DeleteAsync();
+        var computed = await client.GetStringAsync(url);
+
+        computed.Should().Be(stored);
+        (await StoredGraph(hash).ExistsAsync()).Value.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task StoredGraph_ShouldBeReadWithoutThePayload()
+    {
+        var (client, _) = await api.CreateUser();
+        var hash = Hash.Parse(await client.CreatePayload(await EncodeBook()));
+        // fails on any query
+        var service = new PayloadGraphService(NullLogger<PayloadGraphService>.Instance, null!, new BlueprintConverter(), api.Blobs);
+
+        (await service.GetGraph(hash)).Hash.Should().Be(hash);
+    }
+
     private BlobClient StoredGraph(string hash) =>
         api.Blobs.GetBlobContainerClient("data").GetBlobClient(PayloadGraphService.GetBlobPath(Hash.Parse(hash)));
 
