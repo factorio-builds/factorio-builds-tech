@@ -31,8 +31,9 @@ namespace FactorioTech.Core { \n\
  && cat /app/src/FactorioTech.Core/BuildInformation.cs
 
 WORKDIR /app
-RUN dotnet build --no-restore --configuration Release /p:DebugType=None \
- && dotnet publish src/FactorioTech.Api/FactorioTech.Api.csproj \
+RUN dotnet build --no-restore --configuration Release /p:DebugType=None
+
+RUN dotnet publish src/FactorioTech.Api/FactorioTech.Api.csproj \
         --no-restore --no-build --configuration Release \
         --output /app/publish/api /p:DebugType=None \
  && dotnet publish src/FactorioTech.Identity/FactorioTech.Identity.csproj \
@@ -40,6 +41,12 @@ RUN dotnet build --no-restore --configuration Release /p:DebugType=None \
         --output /app/publish/identity /p:DebugType=None
 
 ENTRYPOINT [ "dotnet" ]
+
+
+# Only built by CI. The other tests need Docker, see .github/workflows/backend-tests.yml.
+FROM build AS test
+RUN dotnet test --no-restore --no-build --configuration Release \
+        --verbosity normal --filter Type=Fast
 
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 as identity
