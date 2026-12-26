@@ -164,6 +164,7 @@ describe("pages", () => {
         }
         return HttpResponse.json({
           builds: slugs[page].map((slug) => thinBuild({ slug, title: slug })),
+          total_count: 4,
           _links: page === "3" ? {} : { next: { href: "next" } },
         })
       })
@@ -174,20 +175,20 @@ describe("pages", () => {
         .getAllByRole("row")
         .slice(1)
         .map((row) => within(row).getByRole("link").textContent)
-    const count = () => screen.getByText(/^\d+\+?$/).textContent
+    const count = () => screen.getByText(/^\d+$/).parentElement?.textContent
 
     await open("/alice/builds")
     expect(titles()).toEqual(["b", "c"])
-    expect(count()).toBe("2+")
+    expect(count()).toBe("4 builds (2 shown)")
 
     await user.click(screen.getByRole("button", { name: "Show all builds" }))
     expect(await screen.findByRole("alert")).toBeInTheDocument()
     expect(titles()).toEqual(["b", "c", "d"])
-    expect(count()).toBe("3+")
+    expect(count()).toBe("4 builds (3 shown)")
 
     isDown = false
     await user.click(screen.getByRole("button", { name: "Try again" }))
-    await waitFor(() => expect(count()).toBe("4"))
+    await waitFor(() => expect(count()).toBe("4 builds"))
     expect(titles()).toEqual(["a", "b", "c", "d"])
     expect(screen.queryByRole("alert")).not.toBeInTheDocument()
     expect(

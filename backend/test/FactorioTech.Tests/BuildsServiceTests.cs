@@ -83,7 +83,7 @@ public class BuildsServiceTests : IClassFixture<TestDatabase>, IAsyncLifetime
 
         builds.Should().HaveCount(2);
         hasMore.Should().BeFalse();
-        totalCount.Should().Be(3);
+        totalCount.Should().Be(2);
 
         builds.ElementAt(0).BuildId.Should().Be(match1.BuildId);
         builds.ElementAt(1).BuildId.Should().Be(match2.BuildId);

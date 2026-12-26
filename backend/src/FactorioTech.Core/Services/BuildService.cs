@@ -155,6 +155,8 @@ public partial class BuildService
                 : query.Where(_ => false);
         }
 
+        var totalCount = await query.CountAsync();
+
         query = sort switch
         {
             (SortField.Favorites, SortDirection.Asc) => query.OrderBy(x => x.FollowerCount).ThenBy(x => x.UpdatedAt),
@@ -173,7 +175,6 @@ public partial class BuildService
             .ToListAsync();
 
         var blueprints = results.GetRange(0, Math.Min(results.Count, page.Size));
-        var totalCount = await dbContext.Builds.CountAsync();
 
         return (blueprints, results.Count > page.Size, totalCount);
     }

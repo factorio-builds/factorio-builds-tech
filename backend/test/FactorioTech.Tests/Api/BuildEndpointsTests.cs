@@ -606,6 +606,20 @@ public class BuildEndpointsTests
     }
 
     [Fact]
+    public async Task ListBuilds_ShouldCountOnlyTheBuildsOfTheUser()
+    {
+        var (other, _) = await api.CreateUser();
+        await other.CreateBuild("other", "Other");
+        var (client, user) = await api.CreateUser();
+        await client.CreateBuild("first", "First");
+        await client.CreateBuild("second", "Second");
+
+        var list = await client.GetAsync($"/users/{user.UserName}/builds").ShouldReturn(HttpStatusCode.OK);
+
+        list.GetProperty("total_count").GetInt32().Should().Be(2);
+    }
+
+    [Fact]
     public async Task ListBuilds_ShouldOfferPublishingToLoggedInUsers()
     {
         var (client, user) = await api.CreateUser();

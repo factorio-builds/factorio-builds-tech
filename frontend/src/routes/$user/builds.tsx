@@ -8,7 +8,7 @@ export const Route = createFileRoute("/$user/builds")({
       return await getUserBuilds(params.user, 1)
     } catch (err) {
       console.error(err)
-      return { builds: [], hasMore: false }
+      return { builds: [], totalCount: 0, hasMore: false }
     }
   },
   head: ({ params }) => ({
@@ -19,13 +19,14 @@ export const Route = createFileRoute("/$user/builds")({
 
 function UserBuildsRoute() {
   const { user } = Route.useParams()
-  const { builds, hasMore } = Route.useLoaderData()
+  const { builds, totalCount, hasMore } = Route.useLoaderData()
   return (
     <UserBuildListPage
       // another user starts with their first page again
       key={user}
       user={user}
       builds={builds}
+      totalCount={totalCount}
       hasMore={hasMore}
     />
   )
