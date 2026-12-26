@@ -48,8 +48,9 @@ if [[ $(node -v 2> /dev/null) != v$major.* ]]; then
     export PATH="$node_bin:$PATH"
 fi
 
+# The lockfile repeats the dependencies of package.json, so a change to its scripts installs nothing.
 deps_key() {
-    { uname -sm; node -v; cat package.json package-lock.json .npmrc; } | shasum -a 256 | cut -c 1-16
+    { uname -sm; node -v; cat package-lock.json .npmrc; } | shasum -a 256 | cut -c 1-16
 }
 
 # `cp -c` clones file by file and is as slow as an install. One clonefile call takes the whole folder.
