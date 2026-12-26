@@ -2,7 +2,8 @@ import React from "react"
 import ClientOnly from "../../../../lib/ClientOnly"
 import { decodeBlueprint } from "../../../../utils/blueprint"
 import * as S from "../build-page.styles"
-import { TTabComponent } from "../tabs.component"
+import { ITabComponentProps, TTabComponent } from "../tabs.component"
+import { useBlueprintString } from "../useBlueprintString"
 import Tab from "./tab.component"
 
 const LINES_PER_BLOCK = 500
@@ -77,12 +78,19 @@ const BlueprintJson = ({ encoded }: { encoded: string }): JSX.Element => {
   )
 }
 
+const LoadedBlueprintJson = ({ build, payload }: ITabComponentProps) => {
+  const { encoded, error } = useBlueprintString(build, payload)
+  if (!encoded) return <>{error ? "error?" : "loading..."}</>
+
+  return <BlueprintJson encoded={encoded} />
+}
+
 const BlueprintJsonTab: TTabComponent = (props) => {
   // The JSON can be ten times the size of the string: keep it out of the HTML.
   return (
     <Tab {...props} lazy>
       <ClientOnly fallback="loading...">
-        <BlueprintJson encoded={props.build.latest_version.payload.encoded} />
+        <LoadedBlueprintJson {...props} />
       </ClientOnly>
     </Tab>
   )

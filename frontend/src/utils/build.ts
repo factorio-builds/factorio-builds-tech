@@ -1,6 +1,16 @@
-import { IBlueprintPayload, IBookPayload, IFullPayload } from "../types/models"
+import {
+  IBlueprintPayload,
+  IBookPayload,
+  IFullPayload,
+  IPayloadWithoutString,
+  WithoutString,
+} from "../types/models"
 
-export function isBook(payload: IFullPayload): payload is IBookPayload {
+export function isBook(payload: IFullPayload): payload is IBookPayload
+export function isBook(
+  payload: IPayloadWithoutString
+): payload is WithoutString<IBookPayload>
+export function isBook(payload: Pick<IFullPayload, "type">): boolean {
   return payload.type === "blueprint-book"
 }
 

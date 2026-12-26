@@ -1,8 +1,9 @@
 import Link from "../../../lib/Link"
 import Editor from "../../../icons/editor"
 import Raw from "../../../icons/raw"
-import { IFullBuild } from "../../../types/models"
+import { IBuildWithoutString } from "../../../types/models"
 import { formatSince } from "../../../utils/date"
+import { useLoadBlueprintString } from "../../pages/BuildPage/useBlueprintString"
 import { TPayload } from "../../pages/BuildPage/usePayload"
 import BuildIcon from "../BuildIcon"
 import Button from "../Button"
@@ -16,11 +17,13 @@ import Tooltip from "../Tooltip"
 import * as S from "./build-header.styles"
 
 interface IBuildheader {
-  build: IFullBuild
+  build: IBuildWithoutString
   payload: TPayload
 }
 
 function Buildheader(props: IBuildheader): JSX.Element {
+  const loadString = useLoadBlueprintString(props.build, props.payload)
+
   return (
     <>
       <S.SubHeader>
@@ -104,7 +107,7 @@ function Buildheader(props: IBuildheader): JSX.Element {
                 </Link>
               )}
               <CopyStringToClipboard
-                toCopy={props.build.latest_version.payload.encoded}
+                toCopy={loadString}
                 variant="cta"
                 size="small"
               />

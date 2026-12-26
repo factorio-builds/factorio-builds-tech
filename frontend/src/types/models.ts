@@ -13,6 +13,14 @@ export type IUser = schemas["FullUserModel"]
 export type IBlueprintPayload = schemas["BlueprintPayloadModel"]
 export type IBookPayload = schemas["BookPayloadModel"]
 export type IFullPayload = IBlueprintPayload | IBookPayload
+export type WithoutString<T> = T extends unknown ? Omit<T, "encoded"> : never
+export type IPayloadWithoutString = WithoutString<IFullPayload>
+/** A build whose blueprint string, which can be megabytes, loads separately. */
+export type IBuildWithoutString = Omit<IFullBuild, "latest_version"> & {
+  latest_version: Omit<IFullBuild["latest_version"], "payload"> & {
+    payload: IPayloadWithoutString
+  }
+}
 export type IIcon = schemas["GameIcon"]
 
 export type ICreateBuildRequest = schemas["CreateBuildRequest"]
