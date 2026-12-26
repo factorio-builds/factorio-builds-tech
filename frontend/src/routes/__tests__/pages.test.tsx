@@ -13,6 +13,7 @@ import { getRouter } from "../../router"
 import { blueprintPayload, fullBuild, thinBuild } from "../../test/fixtures"
 import { api, server, servePayload } from "../../test/server"
 import { stubImage } from "../../test/stubImage"
+import { publicRuntimeConfig } from "../../utils/config"
 
 vi.mock("../../components/form/MarkdownEditor", () => ({
   default: () => <textarea aria-label="Description" />,
@@ -98,6 +99,7 @@ describe("pages", () => {
     expect(
       screen.getAllByText("Displaying 1 out of 7 builds")
     ).not.toHaveLength(0)
+    expect(document.querySelector("link[rel=preconnect]")).toBeNull()
   })
 
   it("/$user/$slug shows a build", async () => {
@@ -108,6 +110,17 @@ describe("pages", () => {
     expect(
       screen.getByRole("heading", { name: "Solar field" })
     ).toBeInTheDocument()
+  })
+
+  it("/$user/$slug connects to the API before the scripts run", async () => {
+    serveBuild()
+
+    await open("/alice/solar-field")
+
+    const link = document.querySelector("head link[rel=preconnect]")
+    expect(link).toHaveAttribute("href", publicRuntimeConfig.apiUrl)
+    // without it, the connection isn't used for the payload
+    expect(link).toHaveAttribute("crossorigin", "anonymous")
   })
 
   it("/$user/$slug/edit shows the form", async () => {
