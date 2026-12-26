@@ -76,18 +76,4 @@ describe("FormikInputWrapper", () => {
     await user.click(screen.getByRole("checkbox"))
     expect(await save()).toEqual(["a"])
   })
-
-  it("picks an option", async () => {
-    const options = [
-      { value: "1", label: "One" },
-      { value: "2", label: "Two" },
-    ]
-    const { user, save } = renderField({ type: "select", options }, "1")
-    expect(screen.getByText("One")).toBeInTheDocument()
-
-    await user.click(screen.getByRole("combobox"))
-    await user.click(screen.getByText("Two"))
-
-    expect(await save()).toBe("2")
-  })
 })

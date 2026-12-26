@@ -2,14 +2,13 @@ import React from "react"
 import { FieldProps } from "formik"
 import FormikCheckbox from "../FormikCheckbox"
 import FormikInput from "../FormikInput"
-import FormikSelect from "../FormikSelect"
 import InputWrapper from "../InputWrapper"
 
 interface IFormikInputProps extends FieldProps {
   label: string
   prefix: JSX.Element
   placeholder: string
-  type: "text" | "textarea" | "markdown" | "checkbox" | "select"
+  type: "text" | "textarea" | "markdown" | "checkbox"
   size: "small" | "large"
   required?: boolean
   spellCheck?: boolean
@@ -72,9 +71,6 @@ const FormikInputWrapper: React.FC<IFormikInputProps> = ({
           label={props.label}
           id={uid}
         />
-      )}
-      {type === "select" && (
-        <FormikSelect {...formikProps} {...props} id={uid} />
       )}
     </InputWrapper>
   )
