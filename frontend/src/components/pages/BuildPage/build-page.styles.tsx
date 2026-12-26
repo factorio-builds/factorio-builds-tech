@@ -87,6 +87,31 @@ export const BlueprintData = styled("textarea", {
   width: "100%",
 })
 
+export const BlueprintJson = styled("div", {
+  "--line-height": "15px",
+  flex: "1 0 auto",
+  boxSizing: "border-box",
+  width: "100%",
+  height: "400px",
+  maxHeight: "400px",
+  overflowY: "scroll",
+  marginTop: "12px",
+  padding: "2px",
+  color: "$fadedBlue900",
+  cursor: "text",
+})
+
+export const BlueprintJsonBlock = styled("pre", {
+  margin: 0,
+  fontFamily: "monospace",
+  fontSize: "13.3333px", // like a textarea
+  lineHeight: "var(--line-height)",
+  whiteSpace: "pre-wrap",
+  overflowWrap: "anywhere",
+  contentVisibility: "auto",
+  containIntrinsicSize: "auto none auto calc(var(--lines) * var(--line-height))",
+})
+
 export const TabsWrapper = styled("div", {
   flex: "1 0 auto",
   display: "flex",

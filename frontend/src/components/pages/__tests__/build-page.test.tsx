@@ -1,10 +1,12 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { http, HttpResponse } from "msw"
 import { renderToString } from "react-dom/server"
 import { useRouter } from "../../../lib/router"
 import {
+  blueprint,
   blueprintPayload,
   bookPayload,
+  encode,
   fullBuild,
 } from "../../../test/fixtures"
 import { renderWithProviders } from "../../../test/renderWithProviders"
@@ -132,7 +134,7 @@ describe("BuildPage", () => {
 
     await user.click(screen.getByText("blueprint json"))
     await waitFor(() =>
-      expect(activeTab().getByRole("textbox")).toHaveValue(
+      expect(activeTab().getByRole("textbox").textContent).toBe(
         JSON.stringify(decodeBlueprint(payload.encoded), null, 1)
       )
     )
@@ -161,8 +163,33 @@ describe("BuildPage", () => {
 
     render(tab, { container, hydrate: true })
 
-    expect(screen.getByDisplayValue(/solar-panel/)).toBeInTheDocument()
+    expect(screen.getByRole("textbox")).toHaveTextContent(/solar-panel/)
     expect(error).not.toHaveBeenCalled()
+  })
+
+  it("splits a long JSON into blocks, and copies all of it", async () => {
+    const encoded = encode({
+      blueprint: blueprint(Array.from({ length: 400 }, () => "solar-panel")),
+    })
+    const json = JSON.stringify(decodeBlueprint(encoded), null, 1)
+    const build = fullBuild(blueprintPayload({ encoded }))
+    const { user } = await renderWithProviders(
+      <BlueprintJsonTab
+        build={build}
+        payload={{ loading: true, error: false, data: undefined }}
+        isActive
+      />
+    )
+    const box = screen.getByRole("textbox", { name: "Blueprint JSON" })
+    const blocks = Array.from(box.children, (block) => block.textContent)
+    expect(blocks.length).toBeGreaterThan(2)
+    expect(blocks.join("\n")).toBe(json)
+
+    await user.click(box)
+    const copy = new Event("copy", { bubbles: true, cancelable: true })
+    const setData = vi.fn()
+    fireEvent(box, Object.assign(copy, { clipboardData: { setData } }))
+    expect(setData).toHaveBeenCalledWith("text/plain", json)
   })
 
   it("only links to the edit page when the API allows it", async () => {
