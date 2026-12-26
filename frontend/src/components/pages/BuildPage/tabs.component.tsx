@@ -2,14 +2,14 @@ import React, { useCallback } from "react"
 import cx from "classnames"
 import Link from "../../../lib/Link"
 import { Media } from "../../../design/styles/media"
-import { IFullBuild } from "../../../types/models"
+import { IBuildWithoutString } from "../../../types/models"
 import Container from "../../ui/Container"
 import * as S from "./build-page.styles"
 import { TPayload } from "./usePayload"
 
 export type ITabComponentProps = {
   children?: React.ReactNode
-  build: IFullBuild
+  build: IBuildWithoutString
   isActive: boolean
   payload: TPayload
 }
@@ -24,7 +24,7 @@ interface ITab {
 }
 
 interface ITabsProps {
-  build: IFullBuild
+  build: IBuildWithoutString
   current?: string
   tabs: ITab[]
   payload: TPayload

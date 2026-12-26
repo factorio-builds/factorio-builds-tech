@@ -2,7 +2,7 @@ import { useMemo } from "react"
 import { useToggle } from "react-use"
 import Link from "../../../lib/Link"
 import { NextRouter } from "../../../lib/router"
-import { IFullBuild } from "../../../types/models"
+import { IBuildWithoutString } from "../../../types/models"
 import { isBook } from "../../../utils/build"
 import BuildHeader from "../../ui/BuildHeader"
 import BuildImage from "../../ui/BuildImage"
@@ -21,7 +21,7 @@ import RequiredItemsTab from "./tabs/required-items-tab.component"
 import usePayload from "./usePayload"
 
 interface IBuildPageProps {
-  build: IFullBuild
+  build: IBuildWithoutString
   router: NextRouter
 }
 

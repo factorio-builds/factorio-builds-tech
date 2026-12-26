@@ -104,10 +104,13 @@ describe("pages", () => {
     expect(await screen.findByLabelText(/^Title/)).toHaveValue("Solar field")
   })
 
-  it("/$user/$slug/edit doesn't put the blueprint in the HTML", async () => {
+  it.each([
+    "/alice/solar-field",
+    "/alice/solar-field/edit",
+  ])("%s doesn't put the blueprint in the HTML", async (path) => {
     serveBuild()
 
-    const router = await open("/alice/solar-field/edit")
+    const router = await open(path)
 
     const { loaderData } = router.state.matches[router.state.matches.length - 1]
     expect(loaderData).toHaveProperty("build.title", "Solar field")

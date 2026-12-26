@@ -2,13 +2,13 @@ import React, { useCallback, useState } from "react"
 import { useMutation } from "@tanstack/react-query"
 import cx from "classnames"
 import { useAppSelector } from "../../../redux/store"
-import { IFullBuild } from "../../../types/models"
+import { IBuildWithoutString } from "../../../types/models"
 import { http } from "../../../utils/http"
 import { IButtonProps } from "../Button/button.component"
 import * as S from "./favorite-button.styles"
 
 interface IFavoriteButtonProps extends IButtonProps {
-  build: IFullBuild
+  build: IBuildWithoutString
 }
 
 const FavoriteButton: React.FC<IFavoriteButtonProps> = ({

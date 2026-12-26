@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
-import { IFullBuild, IFullPayload } from "../../../types/models"
+import { IBuildWithoutString, IFullPayload } from "../../../types/models"
 import { http } from "../../../utils/http"
 
 interface IPayloadStateInitial {
@@ -32,18 +32,21 @@ export type TPayload =
   | IPayloadStateError
   | IPayloadStateLoading
 
-function usePayload(build: IFullBuild): TPayload {
-  const hash = build.latest_version.hash
-  const query = useQuery({
-    queryKey: ["payload", hash],
-    queryFn: async ({ signal }) => {
+export function payloadQuery(hash: string) {
+  return {
+    queryKey: ["payload", hash] as const,
+    queryFn: async ({ signal }: { signal: AbortSignal }) => {
       const res = await http.get<IFullPayload>(`/payloads/${hash}`, {
         params: { include_children: true },
         signal,
       })
       return res.data
     },
-  })
+  }
+}
+
+function usePayload(build: IBuildWithoutString): TPayload {
+  const query = useQuery(payloadQuery(build.latest_version.hash))
 
   if (query.isError) {
     return { loading: false, error: true, data: undefined }

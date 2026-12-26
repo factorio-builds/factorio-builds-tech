@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
-import { http, HttpResponse } from "msw"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { delay, http, HttpResponse } from "msw"
 import { renderToString } from "react-dom/server"
 import { useRouter } from "../../../lib/router"
 import {
@@ -92,10 +93,88 @@ describe("BuildPage", () => {
       { url: "/alice/solar-field?tab=blueprint-string" }
     )
 
-    expect(activeTab().getByDisplayValue(payload.encoded)).toBeInTheDocument()
+    expect(
+      await activeTab().findByDisplayValue(payload.encoded)
+    ).toBeInTheDocument()
     await user.click(screen.getByRole("button", { name: "Copy to clipboard" }))
 
     expect(await navigator.clipboard.readText()).toBe(payload.encoded)
+  })
+
+  describe("before the payload has loaded", () => {
+    const copy = () => screen.getByRole("button", { name: "Copy to clipboard" })
+
+    it("copies the string of a blueprint once the payload is there", async () => {
+      const payload = blueprintPayload()
+      server.use(
+        http.get(api(`/payloads/${payload.hash}`), async () => {
+          await delay(100)
+          return HttpResponse.json(payload)
+        })
+      )
+      const { user } = await renderWithProviders(
+        <Page build={fullBuild(payload)} />
+      )
+
+      await user.click(copy())
+
+      expect(screen.getByText("Copying...")).toBeInTheDocument()
+      await waitFor(() => expect(copy()).toBeEnabled())
+      expect(await navigator.clipboard.readText()).toBe(payload.encoded)
+    })
+
+    it("shows and copies the string of a book without waiting", async () => {
+      const payload = bookPayload([blueprintPayload()])
+      let payloadRequests = 0
+      server.use(
+        http.get(api(`/payloads/${payload.hash}`), async () => {
+          if (++payloadRequests === 1) await delay("infinite")
+          return HttpResponse.json(payload)
+        }),
+        http.get(api(`/payloads/${payload.hash}/raw`), () =>
+          HttpResponse.text(payload.encoded)
+        )
+      )
+      const { user } = await renderWithProviders(
+        <Page build={fullBuild(payload)} />,
+        { url: "/alice/solar-field?tab=blueprint-string" }
+      )
+
+      expect(
+        await activeTab().findByDisplayValue(payload.encoded)
+      ).toBeInTheDocument()
+      await user.click(copy())
+      await waitFor(() => expect(copy()).toBeEnabled())
+      expect(await navigator.clipboard.readText()).toBe(payload.encoded)
+      // the payload made way for the string, and loads after it
+      expect(await screen.findByText("blueprints (1)")).toBeInTheDocument()
+    })
+
+    it("can copy again after a failure", async () => {
+      const payload = blueprintPayload()
+      const fail = () => new HttpResponse(null, { status: 500 })
+      server.use(
+        http.get(api(`/payloads/${payload.hash}`), fail),
+        http.get(api(`/payloads/${payload.hash}/raw`), fail)
+      )
+      const { user } = await renderWithProviders(
+        <Page build={fullBuild(payload)} />
+      )
+
+      await user.click(copy())
+      const again = await screen.findByRole("button", {
+        name: "Copy failed, try again",
+      })
+      server.use(
+        http.get(api(`/payloads/${payload.hash}/raw`), () =>
+          HttpResponse.text(payload.encoded)
+        )
+      )
+      await user.click(again)
+
+      await waitFor(() => expect(copy()).toBeEnabled())
+      expect(await navigator.clipboard.readText()).toBe(payload.encoded)
+    })
   })
 
   it("keeps the tab links in place when the page updates", async () => {
@@ -149,12 +228,15 @@ describe("BuildPage", () => {
   })
 
   it("decodes the JSON in the browser, not on the server", () => {
+    const payload = blueprintPayload()
     const tab = (
-      <BlueprintJsonTab
-        build={fullBuild()}
-        payload={{ loading: true, error: false, data: undefined }}
-        isActive
-      />
+      <QueryClientProvider client={new QueryClient()}>
+        <BlueprintJsonTab
+          build={fullBuild(payload)}
+          payload={{ loading: false, error: false, data: payload }}
+          isActive
+        />
+      </QueryClientProvider>
     )
     const error = vi.spyOn(console, "error")
     const container = document.body.appendChild(document.createElement("div"))
@@ -172,11 +254,11 @@ describe("BuildPage", () => {
       blueprint: blueprint(Array.from({ length: 400 }, () => "solar-panel")),
     })
     const json = JSON.stringify(decodeBlueprint(encoded), null, 1)
-    const build = fullBuild(blueprintPayload({ encoded }))
+    const payload = blueprintPayload({ encoded })
     const { user } = await renderWithProviders(
       <BlueprintJsonTab
-        build={build}
-        payload={{ loading: true, error: false, data: undefined }}
+        build={fullBuild(payload)}
+        payload={{ loading: false, error: false, data: payload }}
         isActive
       />
     )
