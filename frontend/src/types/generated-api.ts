@@ -383,6 +383,8 @@ export interface paths {
         query: {
           /** Specify whether to load the entire graph with all children or only the requested payload */
           include_children?: boolean
+          /** Specify whether to include the encoded blueprint strings, which are most of the response. They are also available from each payload's `raw` link */
+          include_encoded?: boolean
         }
       }
       responses: {

@@ -33,6 +33,7 @@ public partial class PayloadController : ControllerBase
     /// </summary>
     /// <param name="hash" example="f8283ab0085a7e31c0ad3c43db36ae87">The hash of the desired payload</param>
     /// <param name="includeChildren">Specify whether to load the entire graph with all children or only the requested payload</param>
+    /// <param name="includeEncoded">Specify whether to include the encoded blueprint strings, which are most of the response. They are also available from each payload's `raw` link</param>
     /// <response code="200" type="application/json">The details of the requested payload</response>
     /// <response code="400" type="application/json">The request is malformed or invalid</response>
     /// <response code="404" type="application/json">The requested payload does not exist</response>
@@ -43,7 +44,8 @@ public partial class PayloadController : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetDetails(
         [Required] Hash hash,
-        [FromQuery(Name = "include_children")] bool includeChildren = false)
+        [FromQuery(Name = "include_children")] bool includeChildren = false,
+        [FromQuery(Name = "include_encoded")] bool includeEncoded = true)
     {
         var payload = await dbContext.Payloads.AsNoTracking()
             .Where(v => v.Hash == hash)
@@ -59,11 +61,16 @@ public partial class PayloadController : ControllerBase
         if (!includeChildren)
         {
             var payloadGraph = await payloadGraphService.GetGraph(payload);
-            return Ok(payloadGraph.ToViewModel(Url, payload.Encoded));
+            return Ok(includeEncoded
+                ? payloadGraph.ToViewModel(Url, payload.Encoded)
+                : payloadGraph.ToViewModelWithoutEncoded(Url, includeChildren: false));
         }
 
+        // todo: don't read the strings of the children when they aren't included
         var (graph, encodedByHash) = await payloadGraphService.GetGraphWithEncoded(payload);
-        return Ok(graph.ToViewModel(Url, encodedByHash));
+        return Ok(includeEncoded
+            ? graph.ToViewModel(Url, encodedByHash)
+            : graph.ToViewModelWithoutEncoded(Url, includeChildren: true));
     }
 
     /// <summary>

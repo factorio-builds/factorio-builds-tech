@@ -22,7 +22,7 @@ interface IBuildheader {
 }
 
 function Buildheader(props: IBuildheader): JSX.Element {
-  const loadString = useLoadBlueprintString(props.build, props.payload)
+  const loadString = useLoadBlueprintString(props.build.latest_version.hash)
 
   return (
     <>

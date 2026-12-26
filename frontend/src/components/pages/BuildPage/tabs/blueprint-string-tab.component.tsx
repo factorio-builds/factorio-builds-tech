@@ -3,8 +3,8 @@ import { ITabComponentProps, TTabComponent } from "../tabs.component"
 import { useBlueprintString } from "../useBlueprintString"
 import Tab from "./tab.component"
 
-const BlueprintString = ({ build, payload }: ITabComponentProps) => {
-  const { encoded, error } = useBlueprintString(build, payload)
+const BlueprintString = ({ build }: ITabComponentProps) => {
+  const { encoded, error } = useBlueprintString(build.latest_version.hash)
   if (!encoded) return <>{error ? "error?" : "loading..."}</>
 
   return (

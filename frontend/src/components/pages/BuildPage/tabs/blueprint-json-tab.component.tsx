@@ -78,8 +78,8 @@ const BlueprintJson = ({ encoded }: { encoded: string }): JSX.Element => {
   )
 }
 
-const LoadedBlueprintJson = ({ build, payload }: ITabComponentProps) => {
-  const { encoded, error } = useBlueprintString(build, payload)
+const LoadedBlueprintJson = ({ build }: ITabComponentProps) => {
+  const { encoded, error } = useBlueprintString(build.latest_version.hash)
   if (!encoded) return <>{error ? "error?" : "loading..."}</>
 
   return <BlueprintJson encoded={encoded} />
