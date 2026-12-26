@@ -24,6 +24,16 @@ export interface HttpRequestOptions {
   accessToken?: string
 }
 
+// If the API never answers, fetch() on the server gives up after 5 minutes, and
+// the visitor sees nothing until then.
+const SERVER_TIMEOUT_MS = 20_000
+
+function withServerTimeout(signal?: AbortSignal): AbortSignal | undefined {
+  if (typeof window !== "undefined") return signal
+  const timeout = AbortSignal.timeout(SERVER_TIMEOUT_MS)
+  return signal ? AbortSignal.any([signal, timeout]) : timeout
+}
+
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE"
 
 function buildUrl(path: string, params?: Record<string, unknown>): string {
@@ -67,7 +77,7 @@ async function request<T>(
     method,
     headers,
     body,
-    signal: opts.signal,
+    signal: withServerTimeout(opts.signal),
   })
 
   let data: unknown
