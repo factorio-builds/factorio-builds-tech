@@ -27,6 +27,11 @@ interface IBuildCardListProps {
 // extra wiggle room to account for card information
 const EXTRA_HEIGHT_PER_CARD = 100
 const PRERENDERED_ROWS = 3
+// in a single column, the ones that can be on the screen when the page opens
+const FIRST_ROWS = 2
+// For a cover that never answers. Long enough for a slow connection: at 1.6 Mbps
+// the first covers take 2 to 4 seconds from here
+const FIRST_COVERS_TIMEOUT = 8_000
 
 const getDataCols = (colCounts?: number[]) => colCounts?.join(" ")
 
@@ -65,6 +70,9 @@ const BuildCardList: React.FC<IBuildCardListProps> = ({
   const [width, setWidth] = useState(isHydrating ? null : lastWidth)
   const [height, setHeight] = useState(0)
   const [tabOrder, setTabOrder] = useState<string[]>([])
+  // The browser loads the covers below the screen at the same time as the ones
+  // on it. In a single column, they wait for those
+  const [hasFirstCovers, setHasFirstCovers] = useState(!isHydrating)
 
   // not a layout effect: the first cards are there already, so showing all of
   // them can wait until React has made the page usable
@@ -105,6 +113,35 @@ const BuildCardList: React.FC<IBuildCardListProps> = ({
       : measuredColumns.map((column) => column.map((item) => ({ item })))
 
   useEffect(() => {
+    if (width === null || hasFirstCovers) return
+
+    const showAll = () => setHasFirstCovers(true)
+    if (colCount !== 1) return showAll()
+
+    const element = ref.current as HTMLDivElement
+    const check = () => {
+      const covers = element.querySelectorAll<HTMLImageElement>("img[srcset]")
+      if (Array.from(covers).every((img) => img.complete && img.currentSrc)) {
+        showAll()
+      }
+    }
+
+    check()
+    // neither event bubbles
+    element.addEventListener("load", check, true)
+    element.addEventListener("error", check, true)
+    window.addEventListener("scroll", showAll)
+    const timer = window.setTimeout(showAll, FIRST_COVERS_TIMEOUT)
+
+    return () => {
+      element.removeEventListener("load", check, true)
+      element.removeEventListener("error", check, true)
+      window.removeEventListener("scroll", showAll)
+      window.clearTimeout(timer)
+    }
+  }, [width, hasFirstCovers])
+
+  useEffect(() => {
     if (width === null) return
 
     const slugs = Array.from(
@@ -137,7 +174,7 @@ const BuildCardList: React.FC<IBuildCardListProps> = ({
       >
         {columns.map((column, i) => (
           <S.Column key={i} data-cols={getDataCols(column[0]?.colCounts)}>
-            {column.map(({ item, colCounts }) => {
+            {column.map(({ item, colCounts }, row) => {
               const slug = `${item.owner.username}/${item.slug}`
 
               return (
@@ -152,7 +189,10 @@ const BuildCardList: React.FC<IBuildCardListProps> = ({
                     isBook={false}
                     image={item._links.cover}
                     // on a slow connection, images would delay the scripts
-                    areImagesDeferred={colCounts !== undefined}
+                    areImagesDeferred={
+                      colCounts !== undefined ||
+                      (colCount === 1 && !hasFirstCovers && row >= FIRST_ROWS)
+                    }
                     link={slug}
                   />
                 </S.Item>

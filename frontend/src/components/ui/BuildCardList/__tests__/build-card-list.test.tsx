@@ -4,7 +4,7 @@ import {
   createRootRoute,
   createRouter,
 } from "@tanstack/react-router"
-import { act, render, screen } from "@testing-library/react"
+import { act, fireEvent, render, screen } from "@testing-library/react"
 import { useLayoutEffect } from "react"
 import { Provider as ReduxProvider } from "react-redux"
 import { renderToString } from "react-dom/server"
@@ -16,6 +16,7 @@ import { stubWidth } from "../../../../test/stubWidth"
 import { ESortDirection, ESortType } from "../../../../types"
 
 beforeEach(() => void stubImage())
+afterEach(() => void vi.useRealTimers())
 
 const items = Array.from({ length: 30 }, (_, i) =>
   thinBuild({
@@ -108,11 +109,76 @@ describe("<BuildCardList />", () => {
         expect(column.slice(0, served[i].length)).toEqual(served[i])
       )
       expect(container.querySelector("[data-cols]")).toBeNull()
-      // a cover and an icon each
-      expect(container.querySelectorAll("img[srcset]")).toHaveLength(30)
-      expect(container.querySelectorAll("img[src]")).toHaveLength(60)
+      // a cover and an icon each. A single column starts with two cards
+      const shown = colCount === 1 ? 2 : 30
+      expect(container.querySelectorAll("img[srcset]")).toHaveLength(shown)
+      expect(container.querySelectorAll("img[src]")).toHaveLength(2 * shown)
     }
   )
+
+  describe("in a single column", () => {
+    const covers = () =>
+      Array.from(document.querySelectorAll<HTMLImageElement>("img[srcset]"))
+
+    // jsdom doesn't load images
+    const settle = (img: HTMLImageElement, type: "load" | "error") => {
+      Object.defineProperties(img, {
+        complete: { value: true },
+        currentSrc: { value: img.src },
+        naturalWidth: { value: type === "load" ? 100 : 0 },
+      })
+      fireEvent(img, new Event(type))
+    }
+
+    async function visit() {
+      const container = serve()
+      stubWidth(316)
+      await act(async () => {
+        render(app(), { container, hydrate: true })
+      })
+    }
+
+    it.each(["load", "error"] as const)(
+      "loads the other covers after the %s of the first two",
+      async (type) => {
+        await visit()
+        const [first, second] = covers()
+        expect(covers()).toHaveLength(2)
+        expect(first.closest("[data-slug]")).toHaveAttribute(
+          "data-slug",
+          "alice/build-0"
+        )
+
+        settle(first, "load")
+        expect(covers()).toHaveLength(2)
+
+        settle(second, type)
+        // a failed cover is hidden until it's tried again
+        expect(covers()).toHaveLength(type === "load" ? 30 : 29)
+      }
+    )
+
+    it("loads them when the visitor scrolls", async () => {
+      await visit()
+      expect(covers()).toHaveLength(2)
+
+      fireEvent.scroll(window)
+
+      expect(covers()).toHaveLength(30)
+    })
+
+    it("loads them after a while when a first cover never answers", async () => {
+      vi.useFakeTimers()
+      await visit()
+      settle(covers()[0], "load")
+
+      act(() => void vi.advanceTimersByTime(7_900))
+      expect(covers()).toHaveLength(2)
+
+      act(() => void vi.advanceTimersByTime(100))
+      expect(covers()).toHaveLength(30)
+    })
+  })
 
   it("shows cards in a list narrower than a card", async () => {
     stubWidth(240)
