@@ -18,6 +18,8 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using NodaTime;
 using NodaTime.Serialization.SystemTextJson;
+using Serilog;
+using Serilog.Events;
 using SixLabors.ImageSharp.Web.DependencyInjection;
 using SixLabors.ImageSharp.Web.Providers;
 using System.Net.Mime;
@@ -207,6 +209,18 @@ public class Startup
         forwardedHeaders.KnownIPNetworks.Clear();
         forwardedHeaders.KnownProxies.Clear();
         app.UseForwardedHeaders(forwardedHeaders);
+
+        // Before UseProblemDetails, to see the status of the response to an unhandled exception
+        app.UseSerilogRequestLogging(options =>
+        {
+            options.IncludeQueryInRequestPath = true;
+            // A client that leaves before the response is not an error. UseProblemDetails logs any exception itself.
+            options.GetLevel = (context, _, exception) =>
+                !context.RequestAborted.IsCancellationRequested
+                && (exception != null || context.Response.StatusCode >= StatusCodes.Status500InternalServerError)
+                    ? LogEventLevel.Error
+                    : LogEventLevel.Information;
+        });
 
         if (!env.IsProduction())
         {
