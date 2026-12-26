@@ -4,7 +4,7 @@ import { publicRuntimeConfig } from "../../utils/config"
 import { serverRuntimeConfig } from "../../utils/server-config"
 import { signCookie, verifyCookie } from "../../utils/signed-cookie"
 
-// OIDC auth flow against IdentityServer. Four actions under /api/auth/$:
+// OIDC auth flow against the identity server. Four actions under /api/auth/$:
 //   login    -> generates PKCE + state, sets tx cookie, 302 to authorize
 //   callback -> validates state, exchanges code (with PKCE), sets session cookie
 //   logout   -> clears session, 302 to end_session
@@ -20,19 +20,11 @@ interface TxCookie {
   code_verifier: string
 }
 
+// Browsers drop cookies above 4 KB, so this only has what the website uses.
 interface SessionCookie {
+  user: { sub: string; username?: string }
   access_token: string
-  id_token: string
-  refresh_token?: string
   expires_at: number
-}
-
-interface IdTokenClaims {
-  sub: string
-  username?: string
-  preferred_username?: string
-  name?: string
-  [k: string]: unknown
 }
 
 let configPromise: Promise<client.Configuration> | undefined
@@ -84,19 +76,6 @@ function clearCookieHeader(name: string): string {
   return `${name}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`
 }
 
-function decodeIdTokenPayload(idToken: string): IdTokenClaims | null {
-  // The session cookie's HMAC signature is our integrity check — the id_token
-  // inside was already JWKS-verified by openid-client at callback time.
-  try {
-    const [, payload] = idToken.split(".")
-    const padded = payload.replace(/-/g, "+").replace(/_/g, "/")
-    const pad = padded.length % 4 === 0 ? "" : "=".repeat(4 - (padded.length % 4))
-    return JSON.parse(atob(padded + pad)) as IdTokenClaims
-  } catch {
-    return null
-  }
-}
-
 async function handleLogin(): Promise<Response> {
   const config = await getOidcConfig()
   const code_verifier = client.randomPKCECodeVerifier()
@@ -105,7 +84,7 @@ async function handleLogin(): Promise<Response> {
 
   const url = client.buildAuthorizationUrl(config, {
     redirect_uri: redirectUri(),
-    scope: "openid profile email offline_access",
+    scope: "openid profile email",
     code_challenge,
     code_challenge_method: "S256",
     state,
@@ -150,14 +129,19 @@ async function handleCallback(request: Request): Promise<Response> {
     }
   )
 
-  if (!tokens.id_token) {
+  const claims = tokens.claims()
+  if (!claims) {
     return new Response("Token response missing id_token", { status: 502 })
   }
 
   const session: SessionCookie = {
+    user: {
+      sub: claims.sub,
+      username: (claims.username ?? claims.preferred_username ?? claims.name) as
+        | string
+        | undefined,
+    },
     access_token: tokens.access_token,
-    id_token: tokens.id_token,
-    refresh_token: tokens.refresh_token,
     expires_at: Math.floor(Date.now() / 1000) + (tokens.expires_in ?? 3600),
   }
   const signedSession = await signCookie<SessionCookie>(
@@ -175,19 +159,11 @@ async function handleCallback(request: Request): Promise<Response> {
   return new Response(null, { status: 302, headers })
 }
 
-async function handleLogout(request: Request): Promise<Response> {
+async function handleLogout(): Promise<Response> {
   const config = await getOidcConfig()
-  const signedSession = readCookie(request, SESSION_COOKIE)
-  const session = signedSession
-    ? await verifyCookie<SessionCookie>(
-        signedSession,
-        serverRuntimeConfig.cookieSecret
-      )
-    : null
 
   const url = client.buildEndSessionUrl(config, {
     post_logout_redirect_uri: publicRuntimeConfig.webUrl,
-    ...(session?.id_token ? { id_token_hint: session.id_token } : {}),
   })
 
   return new Response(null, {
@@ -208,21 +184,11 @@ async function handleMe(request: Request): Promise<Response> {
     signedSession,
     serverRuntimeConfig.cookieSecret
   )
-  if (!session || session.expires_at <= Math.floor(Date.now() / 1000)) {
-    return Response.json(null, { status: 401 })
-  }
-  const claims = decodeIdTokenPayload(session.id_token)
-  if (!claims) {
+  if (!session?.user || session.expires_at <= Math.floor(Date.now() / 1000)) {
     return Response.json(null, { status: 401 })
   }
   return Response.json({
-    user: {
-      sub: claims.sub,
-      username:
-        (claims.username as string) ??
-        (claims.preferred_username as string) ??
-        claims.name,
-    },
+    user: session.user,
     accessToken: session.access_token,
   })
 }
@@ -238,7 +204,7 @@ export const Route = createFileRoute("/api/auth/$")({
           case "callback":
             return handleCallback(request)
           case "logout":
-            return handleLogout(request)
+            return handleLogout()
           case "me":
             return handleMe(request)
           default:

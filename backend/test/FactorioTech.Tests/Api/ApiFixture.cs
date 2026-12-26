@@ -4,7 +4,6 @@ using DotNet.Testcontainers.Containers;
 using FactorioTech.Core.Data;
 using FactorioTech.Core.Domain;
 using FactorioTech.Tests.Helpers;
-using Duende.IdentityModel;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -21,6 +20,7 @@ using System.Net.Sockets;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using Xunit;
+using static OpenIddict.Abstractions.OpenIddictConstants;
 
 namespace FactorioTech.Tests.Api;
 
@@ -129,10 +129,10 @@ public class ApiFixture : IAsyncLifetime
     {
         var claims = new List<Claim>
         {
-            new(JwtClaimTypes.Subject, user.Id.ToString()),
+            new(Claims.Subject, user.Id.ToString()),
             new("username", user.UserName),
         };
-        claims.AddRange(roles.Select(role => new Claim(JwtClaimTypes.Role, role)));
+        claims.AddRange(roles.Select(role => new Claim(Claims.Role, role)));
 
         return new JwtSecurityTokenHandler().WriteToken(new JwtSecurityToken(
             Issuer, null, claims,

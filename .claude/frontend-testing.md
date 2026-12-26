@@ -147,7 +147,7 @@ A request without a handler fails the test, even when the app catches the error.
 
 ### Authentication
 
-The app uses a custom OIDC handler against IdentityServer (`src/routes/api/auth.$.ts`) with a session cookie — there is no `@auth0/auth0-react` provider to stub. For components that depend on the authenticated user:
+The app uses a custom OIDC handler against the identity server (`src/routes/api/auth.$.ts`) with a session cookie — there is no `@auth0/auth0-react` provider to stub. For components that depend on the authenticated user:
 
 - Pass `preloadedState: loggedIn` (from `src/test/fixtures.ts`) to `renderWithProviders`.
 - Test the route handler itself in the node environment, against a fake identity server (see `src/routes/__tests__/auth.test.ts`).

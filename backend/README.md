@@ -11,7 +11,7 @@ the first time: `scripts/backend.sh dotnet test`.
 ## Components
 
 -   REST (mostly) API: [FactorioTech.Api](src/FactorioTech.Api) powered by [ASP.NET Core MVC Controllers](https://docs.microsoft.com/en-us/aspnet/core/mvc/controllers/actions)
--   Identity Provider: [FactorioTech.Identity](src/FactorioTech.Identity) powered by [IdentityServer](https://duendesoftware.com/products/identityserver)
+-   Identity Provider: [FactorioTech.Identity](src/FactorioTech.Identity) powered by [OpenIddict](https://documentation.openiddict.com)
 -   Database: [PostgreSQL](https://www.postgresql.org) via [Entity Framework Core](https://docs.microsoft.com/en-us/ef/core) with [Npgsql](https://www.npgsql.org/efcore/index.html)
 
 ## Contributing

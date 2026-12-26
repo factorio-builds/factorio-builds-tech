@@ -3,7 +3,6 @@ using FactorioTech.Identity;
 using FactorioTech.Identity.Configuration;
 using FactorioTech.Tests.Helpers;
 using FluentAssertions;
-using Duende.IdentityModel;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
@@ -83,8 +82,8 @@ public class LoginTests
     public async Task WebsiteLogin_ShouldIssueTokensAndEndTheSession()
     {
         var browser = identity.OpenBrowser();
-        var verifier = CryptoRandom.CreateUniqueId();
-        await browser.Open(AuthorizeUrl("openid profile email offline_access", verifier));
+        var verifier = CreateVerifier();
+        await browser.Open(AuthorizeUrl("openid profile email", verifier));
         browser.Path.Should().Be("/login");
 
         await browser.Submit("Input.Username", Credentials("alice", DevDataSeeder.Password));
@@ -93,17 +92,8 @@ public class LoginTests
         var callback = QueryHelpers.ParseQuery(browser.Url.Query);
         callback["state"].ToString().Should().Be("the-state");
 
-        var tokens = await identity.OpenBrowser().Post("https://identity.test/connect/token", new Dictionary<string, string>
-        {
-            ["grant_type"] = "authorization_code",
-            ["code"] = callback["code"],
-            ["redirect_uri"] = Website.RedirectUri,
-            ["code_verifier"] = verifier,
-            ["client_id"] = Website.ClientId,
-            ["client_secret"] = Website.ClientSecret,
-        }).ShouldReturn(HttpStatusCode.OK);
+        var tokens = await RequestTokens(browser, verifier).ShouldReturn(HttpStatusCode.OK);
 
-        tokens.GetProperty("refresh_token").GetString().Should().NotBeEmpty();
         var idToken = tokens.GetProperty("id_token").GetString()!;
         foreach (var token in new[] { idToken, tokens.GetProperty("access_token").GetString()! })
         {
@@ -113,10 +103,85 @@ public class LoginTests
         }
 
         await browser.Open("https://identity.test/connect/endsession"
-            + $"?id_token_hint={idToken}&post_logout_redirect_uri={Uri.EscapeDataString(Website.PostLogoutRedirectUri)}");
+            + $"?client_id={Website.ClientId}&post_logout_redirect_uri={Uri.EscapeDataString(Website.PostLogoutRedirectUri)}");
         browser.Url.Should().Be(new Uri(Website.PostLogoutRedirectUri));
         await browser.Open("https://identity.test/manage");
         browser.Path.Should().Be("/login");
+    }
+
+    [Fact]
+    public async Task WebsiteLogin_ShouldKeepTheAccessTokenSmall()
+    {
+        // the longest name that is allowed, which JSON escapes to 6 bytes per letter
+        var displayName = new string('Ж', 100);
+        identity.GitHubUser = (Random.Shared.Next(), "cyrillic", displayName, "cyrillic@example.com");
+        var browser = await LogInWithGitHub();
+        await browser.Submit("Register");
+        var verifier = CreateVerifier();
+
+        await browser.Open(AuthorizeUrl("openid profile email", verifier));
+        var tokens = await RequestTokens(browser, verifier).ShouldReturn(HttpStatusCode.OK);
+
+        var idToken = new JwtSecurityTokenHandler().ReadJwtToken(tokens.GetProperty("id_token").GetString());
+        idToken.Claims.Should().Contain(c => c.Type == "name" && c.Value == displayName);
+        tokens.GetProperty("access_token").GetString()!.Length.Should().BeLessThan(1500);
+    }
+
+    [Fact]
+    public async Task WebsiteLogin_ShouldAskDeletedUsersToLogInAgain()
+    {
+        var browser = await Register("deleted");
+        using (var scope = identity.Services.CreateScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
+            (await users.DeleteAsync(await users.FindByNameAsync("deleted"))).Succeeded.Should().BeTrue();
+        }
+
+        await browser.Open(AuthorizeUrl("openid", CreateVerifier()));
+
+        browser.Path.Should().Be("/login");
+        browser.Html.Should().Contain("Input.Username");
+    }
+
+    [Fact]
+    public async Task WebsiteLogin_ShouldRejectAWrongVerifier()
+    {
+        var browser = await LogIn("alice");
+        await browser.Open(AuthorizeUrl("openid", CreateVerifier()));
+
+        await RequestTokens(browser, CreateVerifier()).ShouldReturn(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task WebsiteLogin_ShouldNotAskToLogIn_WhenPromptIsNone()
+    {
+        var browser = identity.OpenBrowser();
+
+        await browser.Open(AuthorizeUrl("openid", CreateVerifier()) + "&prompt=none");
+
+        browser.Url.ToString().Should().StartWith(Website.RedirectUri).And.Contain("error=login_required");
+    }
+
+    [Fact]
+    public async Task WebsiteLogout_ShouldShowTheLogoutPage_WhenThereIsNoRedirectUri()
+    {
+        var browser = await LogIn("alice");
+
+        await browser.Open("/connect/endsession");
+
+        browser.Path.Should().Be("/logout");
+        await browser.Open("/manage");
+        browser.Path.Should().Be("/login");
+    }
+
+    [Fact]
+    public async Task WebsiteLogout_ShouldRejectOtherRedirectUris()
+    {
+        var browser = await LogIn("alice");
+
+        await browser.Open("/connect/endsession?post_logout_redirect_uri=https%3A%2F%2Fevil.example");
+
+        browser.Path.Should().Be("/errors/500");
     }
 
     [Fact]
@@ -124,7 +189,7 @@ public class LoginTests
     {
         var browser = identity.OpenBrowser();
 
-        await browser.Open(AuthorizeUrl("openid", CryptoRandom.CreateUniqueId())
+        await browser.Open(AuthorizeUrl("openid", CreateVerifier())
             .Replace(new Uri(Website.RedirectUri).Host, "evil.example"));
 
         browser.Path.Should().Be("/errors/500");
@@ -330,6 +395,19 @@ public class LoginTests
     };
 
     private static string Encode(string token) => WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
+
+    private static string CreateVerifier() => WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(32));
+
+    private Task<HttpResponseMessage> RequestTokens(Browser browser, string verifier) =>
+        identity.OpenBrowser().Post("https://identity.test/connect/token", new Dictionary<string, string>
+        {
+            ["grant_type"] = "authorization_code",
+            ["code"] = QueryHelpers.ParseQuery(browser.Url.Query)["code"].ToString(),
+            ["redirect_uri"] = Website.RedirectUri,
+            ["code_verifier"] = verifier,
+            ["client_id"] = Website.ClientId,
+            ["client_secret"] = Website.ClientSecret,
+        });
 
     private static string AuthorizeUrl(string scope, string verifier) =>
         QueryHelpers.AddQueryString("https://identity.test/connect/authorize", new Dictionary<string, string?>

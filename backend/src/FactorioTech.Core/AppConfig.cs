@@ -61,5 +61,10 @@ public class AppConfig
     /// </summary>
     public TimeSpan FbsrTimeout { get; init; } = TimeSpan.FromSeconds(20);
 
+    /// <summary>
+    ///     Holds the keys that sign and encrypt tokens. Has to survive restarts, or everyone is logged out.
+    /// </summary>
+    public string ProtectedDataDir { get; init; } = Path.Join(AppContext.BaseDirectory, "protected");
+
     public string FactorioVersion { get; set; } = "1.1.61";
 }

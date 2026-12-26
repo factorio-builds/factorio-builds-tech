@@ -1,4 +1,3 @@
-using Duende.IdentityServer.Services;
 using FactorioTech.Core;
 using FactorioTech.Core.Domain;
 using FactorioTech.Identity.Extensions;
@@ -23,18 +22,15 @@ public class ExternalLoginModel : PageModel
     private readonly UserManager<User> userManager;
     private readonly SignInManager<User> signInManager;
     private readonly ILogger<ExternalLoginModel> logger;
-    private readonly IIdentityServerInteractionService interaction;
 
     public ExternalLoginModel(
         UserManager<User> userManager,
         SignInManager<User> signInManager,
-        ILogger<ExternalLoginModel> logger,
-        IIdentityServerInteractionService interaction)
+        ILogger<ExternalLoginModel> logger)
     {
         this.userManager = userManager;
         this.signInManager = signInManager;
         this.logger = logger;
-        this.interaction = interaction;
     }
 
     [BindProperty]
@@ -68,7 +64,7 @@ public class ExternalLoginModel : PageModel
     public IActionResult OnPost(string provider, string? returnUrl = null)
     {
         var redirectUrl = Url.Page("./ExternalLogin", pageHandler: "Callback", values: new { returnUrl });
-        if (Url.IsLocalUrl(returnUrl) == false && interaction.IsValidReturnUrl(returnUrl) == false)
+        if (!Url.IsLocalUrl(returnUrl))
         {
             logger.LogError("Invalid return url: {ReturnUrl}", returnUrl);
             ErrorMessage = "Error: That return url is invalid - you might have clicked on a malicious link!";

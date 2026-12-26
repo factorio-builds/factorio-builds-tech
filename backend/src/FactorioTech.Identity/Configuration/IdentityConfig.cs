@@ -1,7 +1,6 @@
-using Duende.IdentityServer;
-using Duende.IdentityServer.Models;
 using FactorioTech.Core;
-using Duende.IdentityModel;
+using OpenIddict.Abstractions;
+using static OpenIddict.Abstractions.OpenIddictConstants;
 
 namespace FactorioTech.Identity.Configuration;
 
@@ -10,90 +9,45 @@ public static class IdentityConfig
     public static class ClaimTypes
     {
         public const string UserName = "username";
-        public const string DisplayName = JwtClaimTypes.Name;
         public const string RegisteredAt = "registered_at";
-        public const string TimeZone = JwtClaimTypes.ZoneInfo;
-        public const string Role = JwtClaimTypes.Role;
     }
 
-    public class Profile : IdentityResource
-    {
-        public Profile()
-        {
-            Name = IdentityServerConstants.StandardScopes.Profile;
-            DisplayName = "User profile";
-            Description = "Your user profile information";
-            Emphasize = true;
-            UserClaims = new []
-            {
-                ClaimTypes.UserName,
-                ClaimTypes.DisplayName,
-                ClaimTypes.RegisteredAt,
-                ClaimTypes.TimeZone,
-                ClaimTypes.Role,
-            };
-        }
-    }
-
-    public static IEnumerable<IdentityResource> GetIdentityResources() => new IdentityResource[]
-    {
-        new IdentityResources.OpenId(),
-        new IdentityResources.Email(),
-        new Profile(),
-    };
-
-    public static IEnumerable<Client> GetClients(
+    public static IEnumerable<OpenIddictApplicationDescriptor> GetClients(
         IWebHostEnvironment environment, AppConfig appConfig,
         OAuthClientConfig.AvailableOAuthClients clientConfig)
     {
-        var web = new Client
-        {
-            ClientId = clientConfig.Web.ClientId,
-            ClientSecrets = { new Secret(clientConfig.Web.ClientSecret.Sha256()) },
-            RedirectUris = { clientConfig.Web.RedirectUri },
-            PostLogoutRedirectUris = { clientConfig.Web.PostLogoutRedirectUri },
-            AllowedGrantTypes = GrantTypes.Code,
-            RequirePkce = true,
-            AllowOfflineAccess = true,
-            RequireConsent = false,
-            AlwaysSendClientClaims = true,
-            AlwaysIncludeUserClaimsInIdToken = true,
-
-            AllowedScopes = new List<string>
-            {
-                IdentityServerConstants.StandardScopes.OpenId,
-                IdentityServerConstants.StandardScopes.Profile,
-                IdentityServerConstants.StandardScopes.Email,
-            },
-        };
+        var web = CreateClient(clientConfig.Web.ClientId, clientConfig.Web.ClientSecret);
+        web.RedirectUris.Add(new Uri(clientConfig.Web.RedirectUri));
+        web.PostLogoutRedirectUris.Add(new Uri(clientConfig.Web.PostLogoutRedirectUri));
 
         if (environment.IsProduction())
             return new[] { web };
 
-        web.RedirectUris.Add("http://localhost:3000/api/auth/callback");
-        web.RedirectUris.Add("https://local.factorio.tech/api/auth/callback");
-        web.PostLogoutRedirectUris.Add("http://localhost:3000");
+        web.RedirectUris.Add(new Uri("http://localhost:3000/api/auth/callback"));
+        web.RedirectUris.Add(new Uri("https://local.factorio.tech/api/auth/callback"));
+        web.PostLogoutRedirectUris.Add(new Uri("http://localhost:3000"));
 
-        var swagger = new Client
-        {
-            ClientId = "swagger",
-            ClientSecrets = { new Secret("swagger".Sha256()) },
-            RedirectUris = { appConfig.ApiUri.AbsoluteUri + "swagger/oauth2-redirect.html" },
-            AllowedGrantTypes = GrantTypes.Code,
-            RequirePkce = true,
-            AllowOfflineAccess = true,
-            RequireConsent = false,
-            AlwaysSendClientClaims = true,
-            AlwaysIncludeUserClaimsInIdToken = true,
-
-            AllowedScopes = new List<string>
-            {
-                IdentityServerConstants.StandardScopes.OpenId,
-                IdentityServerConstants.StandardScopes.Profile,
-                IdentityServerConstants.StandardScopes.Email,
-            },
-        };
+        var swagger = CreateClient("swagger", "swagger");
+        swagger.RedirectUris.Add(new Uri(appConfig.ApiUri, "swagger/oauth2-redirect.html"));
 
         return new[] { web, swagger };
     }
+
+    private static OpenIddictApplicationDescriptor CreateClient(string clientId, string clientSecret) => new()
+    {
+        ClientId = clientId,
+        ClientSecret = clientSecret,
+        ClientType = ClientTypes.Confidential,
+        ConsentType = ConsentTypes.Implicit,
+        Permissions =
+        {
+            Permissions.Endpoints.Authorization,
+            Permissions.Endpoints.Token,
+            Permissions.Endpoints.EndSession,
+            Permissions.GrantTypes.AuthorizationCode,
+            Permissions.ResponseTypes.Code,
+            Permissions.Scopes.Email,
+            Permissions.Scopes.Profile,
+        },
+    };
 }
