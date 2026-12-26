@@ -68,3 +68,8 @@ footer a:hover {
 .input-control[readonly] {
   cursor: not-allowed;
 }
+
+.icon {
+  height: 1em;
+  vertical-align: -0.125em;
+}

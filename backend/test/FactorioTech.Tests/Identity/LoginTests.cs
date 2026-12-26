@@ -37,6 +37,16 @@ public class LoginTests
         browser.Path.Should().Be("/manage", "the user is already logged in");
     }
 
+    [Fact]
+    public async Task LoginPage_ShouldShowTheIconsWithoutScriptsOrFonts()
+    {
+        var browser = identity.OpenBrowser();
+        await browser.Open("/login");
+
+        browser.Html.Should().MatchRegex("value=\"GitHub\"[^>]*>\\s*<svg class=\"icon\"");
+        browser.Html.Should().NotContain("<script src").And.NotContain("font-awesome");
+    }
+
     [Theory]
     [InlineData("alice", "wrong")]
     [InlineData("nobody", "Pass123$")]
