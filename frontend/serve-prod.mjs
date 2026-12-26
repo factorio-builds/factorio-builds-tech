@@ -129,6 +129,9 @@ function accepts(req, encoding) {
 // for all who ask for it at the same time or in the next seconds. Signed-in users
 // always get a new page, or they'd miss a change that they have just made.
 const PAGE_MAX_AGE_MS = 10_000
+// If the API never answers, a render takes minutes to fail. Whoever arrives later
+// than this gets a new one, which works once the API is back.
+const PAGE_MAX_WAIT_MS = 2_000
 const PAGES_MAX_BYTES = 32_000_000
 
 // Facebook, ad networks and newsletters add these to a link, often with another
@@ -184,10 +187,16 @@ function getPage(requestUrl) {
   if (known && Date.now() < known.expires) return known.page
 
   forgetPage(key)
-  const entry = { page: renderPage(url), expires: Infinity, bytes: 0 }
+  const entry = {
+    page: renderPage(url),
+    expires: Date.now() + PAGE_MAX_WAIT_MS,
+    bytes: 0,
+  }
   pages.set(key, entry)
   entry.page.then(
     ({ status, headers, body }) => {
+      // a later render has taken its place
+      if (pages.get(key) !== entry) return
       if (status !== 200 || !headers["content-encoding"]) return forgetPage(key)
       entry.expires = Date.now() + PAGE_MAX_AGE_MS
       entry.bytes = body.length
@@ -197,7 +206,7 @@ function getPage(requestUrl) {
         if (bytes > 0) forgetPage(oldest)
       }
     },
-    () => forgetPage(key)
+    () => pages.get(key) === entry && forgetPage(key)
   )
   return entry.page
 }

@@ -13,6 +13,7 @@ const APP = `
   let state = "rendering"
   let rendered = 0
   let visits = 0
+  let release
 
   const routes = {
     "/": () => new Response(page, { headers: { ...html, "content-length": page.length } }),
@@ -50,6 +51,15 @@ const APP = `
     "/throwing": () => {
       if (++visits === 1) throw new Error("render failed")
       return new Response(String(visits), { headers: html })
+    },
+    "/hanging": async () => {
+      const visit = ++visits
+      if (visit === 1) await new Promise((resolve) => (release = resolve))
+      return new Response(String(visit), { headers: html })
+    },
+    "/release": () => {
+      release()
+      return new Response("released")
     },
     "/state": () => new Response(state),
     "/rendered": () => new Response(String(rendered)),
@@ -352,6 +362,22 @@ describe("serve-prod", () => {
         expect(await visit(target)).toMatch(/^2/)
       }
     )
+
+    it("renders again when a render hangs, and keeps the later page", async () => {
+      const first = visit("/hanging")
+      await vi.waitFor(
+        async () => {
+          const next = visit("/hanging")
+          const timeout = new Promise((resolve) => setTimeout(resolve, 300))
+          expect(await Promise.race([next, timeout])).toBe("2")
+        },
+        { timeout: 4_000 }
+      )
+
+      await get("/release")
+      expect(await first).toBe("1")
+      expect(await visit("/hanging")).toBe("2")
+    })
 
     it("renders again after an exception", async () => {
       expect((await get("/throwing", { headers: [accept] })).head).toContain(
