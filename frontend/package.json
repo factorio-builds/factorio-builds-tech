@@ -9,6 +9,7 @@
     "start": "node serve-prod.mjs",
     "type-check": "tsc --noEmit",
     "test": "vitest run",
+    "test:changed": "vitest run --changed origin/main",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",

@@ -19,9 +19,12 @@ Run frontend commands through `scripts/frontend.sh`. It changes to `frontend/` a
 
 ```bash
 scripts/frontend.sh npm run type-check
+scripts/frontend.sh npm run test:changed         # tests that import a file changed since origin/main
 scripts/frontend.sh npm test                     # all unit tests
 scripts/frontend.sh npx vitest run src/utils     # some of them
 ```
+
+While working on a change, run `test:changed`. It misses changes that no test imports, such as `serve-prod.mjs`, dependencies and config, so run all tests after those. CI runs all of them in about a minute, so there is no need to run them all again after they passed or after a clean rebase.
 
 Don't use `npx -p node@22`, which adds several seconds to every command.
 
