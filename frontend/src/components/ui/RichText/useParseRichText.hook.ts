@@ -1,5 +1,5 @@
 import { useMemo } from "react"
-import { IParsedRichTextNode, RichTextParser } from "../../../utils/rich-text"
+import { IParsedRichTextNode, parseRichText } from "../../../utils/rich-text"
 
 export type { IParsedRichTextNode }
 
@@ -9,11 +9,7 @@ function useParseRichText(text?: string): IParsedRichTextNode[] {
       return []
     }
 
-    const parsed = RichTextParser.value.parse(text)
-    if (parsed.status) {
-      return parsed.value
-    }
-    return [{ type: "text", value: text }]
+    return parseRichText(text) ?? [{ type: "text", value: text }]
   }, [text])
 }
 
