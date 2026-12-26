@@ -2,7 +2,6 @@ import Link from "../../../lib/Link"
 import Editor from "../../../icons/editor"
 import Raw from "../../../icons/raw"
 import { IBuildWithoutString } from "../../../types/models"
-import { formatSince } from "../../../utils/date"
 import { useLoadBlueprintString } from "../../pages/BuildPage/useBlueprintString"
 import { TPayload } from "../../pages/BuildPage/usePayload"
 import BuildIcon from "../BuildIcon"
@@ -13,6 +12,7 @@ import FavoriteButton from "../FavoriteButton"
 import LocalDate from "../LocalDate"
 import RichText from "../RichText"
 import Stacker from "../Stacker"
+import TimeSince from "../TimeSince"
 import Tooltip from "../Tooltip"
 import * as S from "./build-header.styles"
 
@@ -67,13 +67,17 @@ function Buildheader(props: IBuildheader): JSX.Element {
               <span>
                 created{" "}
                 <Tooltip content={<LocalDate date={props.build.created_at} />}>
-                  <b>{formatSince(props.build.created_at)}</b>
+                  <b>
+                    <TimeSince date={props.build.created_at} />
+                  </b>
                 </Tooltip>
               </span>
               <span>
                 updated{" "}
                 <Tooltip content={<LocalDate date={props.build.updated_at} />}>
-                  <b>{formatSince(props.build.updated_at)}</b>
+                  <b>
+                    <TimeSince date={props.build.updated_at} />
+                  </b>
                 </Tooltip>
               </span>
             </Stacker>
