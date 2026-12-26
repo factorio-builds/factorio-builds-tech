@@ -25,6 +25,16 @@ scripts/frontend.sh npx vitest run src/utils     # some of them
 
 Don't use `npx -p node@22`, which adds several seconds to every command.
 
+Run backend commands through `scripts/backend.sh`. It changes to `backend/` and uses the .NET SDK of `global.json`, which it downloads the first time:
+
+```bash
+scripts/backend.sh dotnet test --filter Type=Fast                      # seconds, without Docker
+scripts/backend.sh dotnet test --filter FullyQualifiedName~LoginTests  # one class
+scripts/backend.sh dotnet test                                         # all, needs Docker for its containers
+```
+
+Don't start a container for the SDK. The first build of a worktree takes more than twice as long there.
+
 ## Architecture references
 
 Read the relevant doc before making non-trivial changes in a component:
