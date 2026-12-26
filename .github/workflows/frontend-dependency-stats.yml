@@ -28,10 +28,10 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version-file: frontend/.nvmrc
           cache: npm
@@ -42,7 +42,7 @@ jobs:
         working-directory: ./frontend
 
       - name: Restore Next.js build cache
-        uses: actions/cache@v3
+        uses: actions/cache@v6
         with:
           path: frontend/.next/cache
           key: ${{ runner.os }}-frontend-stats-nextcache-${{ hashFiles('frontend/package-lock.json') }}
@@ -60,7 +60,7 @@ jobs:
 
       - name: Upload baseline stats (push to main only)
         if: github.event_name == 'push'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: frontend-dependency-stats-${{ github.ref_name }}
           path: .github/stats/frontend.json
@@ -68,7 +68,7 @@ jobs:
 
       - name: Download baseline stats (PR only)
         if: github.event_name == 'pull_request'
-        uses: dawidd6/action-download-artifact@v6
+        uses: dawidd6/action-download-artifact@v28
         with:
           workflow: frontend-dependency-stats.yml
           branch: ${{ github.event.pull_request.base.ref }}
@@ -94,7 +94,7 @@ jobs:
 
       - name: Find existing comment
         if: github.event_name == 'pull_request'
-        uses: peter-evans/find-comment@v3
+        uses: peter-evans/find-comment@v4
         id: find-comment
         with:
           issue-number: ${{ github.event.pull_request.number }}
@@ -103,7 +103,7 @@ jobs:
 
       - name: Create or update PR comment
         if: github.event_name == 'pull_request'
-        uses: peter-evans/create-or-update-comment@v4
+        uses: peter-evans/create-or-update-comment@v5
         with:
           comment-id: ${{ steps.find-comment.outputs.comment-id }}
           issue-number: ${{ github.event.pull_request.number }}
