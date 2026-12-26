@@ -4,6 +4,7 @@ using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using SixLabors.ImageSharp;
 using Swashbuckle.AspNetCore.Swagger;
+using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Json;
 using Xunit;
@@ -61,6 +62,27 @@ public class OtherEndpointsTests
         await moderator.GetAsync("/rpc/test-moderator").ShouldReturn(HttpStatusCode.OK);
         await moderator.GetAsync("/rpc/test-admin").ShouldReturn(HttpStatusCode.Forbidden);
         await admin.GetAsync("/rpc/test-admin").ShouldReturn(HttpStatusCode.OK);
+    }
+
+    [Theory]
+    [InlineData("br")]
+    [InlineData("gzip")]
+    public async Task Json_ShouldBeCompressed_WhenTheClientAcceptsIt(string encoding)
+    {
+        var client = api.CreateClient();
+        var expected = await client.GetStringAsync("/builds");
+        var request = new HttpRequestMessage(HttpMethod.Get, "/builds");
+        request.Headers.AcceptEncoding.ParseAdd(encoding);
+
+        var response = await client.SendAsync(request);
+
+        response.Content.Headers.ContentEncoding.Should().Equal(encoding);
+        response.Headers.Vary.Should().Contain("Accept-Encoding");
+        await using var body = await response.Content.ReadAsStreamAsync();
+        await using Stream decompressed = encoding == "br"
+            ? new BrotliStream(body, CompressionMode.Decompress)
+            : new GZipStream(body, CompressionMode.Decompress);
+        (await new StreamReader(decompressed).ReadToEndAsync()).Should().Be(expected);
     }
 
     [Theory]
