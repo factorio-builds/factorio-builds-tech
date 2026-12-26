@@ -55,5 +55,11 @@ public class AppConfig
     public Uri IdentityUri { get; init; } = new("https://localhost:5001");
     public Uri SeedDataUri { get; init; } = new("https://gist.githubusercontent.com/dstockhammer/7a6daae8992cd287a6f433e155ef8e9c/raw/seed.json");
 
+    /// <summary>
+    ///     How long the renderer may take for one blueprint. A large one takes about a second. A request that hangs
+    ///     holds up others, because only a few are sent at the same time.
+    /// </summary>
+    public TimeSpan FbsrTimeout { get; init; } = TimeSpan.FromSeconds(20);
+
     public string FactorioVersion { get; set; } = "1.1.61";
 }
