@@ -15,10 +15,10 @@ import { mediaStyles, MediaContextProvider } from "../design/styles/media"
 import { makeStore } from "../redux/store"
 import type { RouterContext } from "../router"
 import { publicConfigScript, publicRuntimeConfig } from "../utils/config"
+import { STITCHES_PLACEHOLDER } from "../utils/stitches-css"
 import AuthSync from "../components/AuthSync"
 
-// Inject the static global styles into Stitches' registry at module load so
-// getCssText() picks them up on first render.
+// Inject the static global styles into Stitches' registry at module load.
 globalStyles()
 
 export const Route = createRootRouteWithContext<RouterContext>()({
@@ -74,7 +74,8 @@ function RootComponent() {
 // Its content must never change: React would replace the element's style sheet,
 // and rules added after that would have no effect.
 function readStitchesCss(): string {
-  if (typeof document === "undefined") return getCssText()
+  // server.ts fills in the styles once the page has been rendered
+  if (typeof document === "undefined") return STITCHES_PLACEHOLDER
   return document.getElementById("stitches")?.innerHTML ?? getCssText()
 }
 
