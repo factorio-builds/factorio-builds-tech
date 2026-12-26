@@ -14,6 +14,10 @@ const generateSrcSet = (image: IThinBuild["_links"]["cover"]) => {
     .join(", ")
 }
 
+// how long to wait before a failed image is tried again. A missing image fails
+// every time, and is given up after the last one
+const RETRY_DELAYS = [2_000, 10_000, 60_000]
+
 interface IBuildImageProps {
   image: IThinBuild["_links"]["cover"]
   // the rendered width. Not "auto": when the window is resized, Chromium then
@@ -29,20 +33,24 @@ function BuildImage({
   isDeferred = false,
 }: IBuildImageProps): JSX.Element {
   const imageRef = useRef<HTMLImageElement | null>(null)
-  const [failedHref, setFailedHref] = useState<string | null>(null)
+  const [failure, setFailure] = useState({ href: "", count: 0, isHidden: false })
   const srcSet = useMemo(
     () => generateSrcSet(image),
     [image.href, image.width]
   )
 
-  const hasFailed = failedHref === image.href
+  const failureCount = failure.href === image.href ? failure.count : 0
+  const hasFailed = failureCount > 0 && failure.isHidden
+
+  const fail = () =>
+    setFailure({ href: image.href, count: failureCount + 1, isHidden: true })
 
   useEffect(() => {
     // a server-rendered image can fail before React listens for the error.
     // Without `currentSrc` it is only waiting to come near the viewport.
     const imgEl = imageRef.current
     if (imgEl?.complete && imgEl.currentSrc && imgEl.naturalWidth === 0) {
-      setFailedHref(image.href)
+      fail()
     }
   }, [])
 
@@ -50,11 +58,16 @@ function BuildImage({
     if (!hasFailed) return
 
     // covers load while scrolling, so a lost connection hides the next ones
-    const retry = () => setFailedHref(null)
+    const retry = () => setFailure((prev) => ({ ...prev, isHidden: false }))
     window.addEventListener("online", retry)
+    const delay = RETRY_DELAYS[failureCount - 1]
+    const timer = delay ? window.setTimeout(retry, delay) : undefined
 
-    return () => window.removeEventListener("online", retry)
-  }, [hasFailed])
+    return () => {
+      window.removeEventListener("online", retry)
+      window.clearTimeout(timer)
+    }
+  }, [hasFailed, failureCount])
 
   return (
     <S.OuterWrapper
@@ -70,7 +83,7 @@ function BuildImage({
             srcSet={srcSet}
             src={getSrc(image.href, 500)}
             ref={imageRef}
-            onError={() => setFailedHref(image.href)}
+            onError={fail}
             style={{ width: "100%", height: "auto" }}
             alt=""
           />
