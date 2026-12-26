@@ -131,13 +131,19 @@ function accepts(req, encoding) {
 const PAGE_MAX_AGE_MS = 10_000
 const PAGES_MAX_BYTES = 32_000_000
 
+// Facebook, ad networks and newsletters add these to a link, often with another
+// value for every click. The website doesn't read them, so the page is the same.
+// Other parameters can change the page.
+const TRACKING_PARAM =
+  /^(utm_\w+|fbclid|igshid|igsh|gclid|gbraid|wbraid|dclid|msclkid|twclid|ttclid|yclid|mc_cid|mc_eid)$/
+
 const pages = new Map()
 let pagesBytes = 0
 
 function isShared(req, url) {
   return (
     req.method === "GET" &&
-    url.search === "" &&
+    [...url.searchParams.keys()].every((name) => TRACKING_PARAM.test(name)) &&
     !url.pathname.startsWith("/api/") &&
     // set in src/routes/api/auth.$.ts
     !/\bfactorio_session=/.test(req.headers.cookie ?? "") &&
@@ -170,7 +176,9 @@ async function renderPage(url) {
   return { status: response.status, headers, body: compressedBody }
 }
 
-function getPage(url) {
+function getPage(requestUrl) {
+  const url = new URL(requestUrl)
+  url.search = ""
   const key = url.href
   const known = pages.get(key)
   if (known && Date.now() < known.expires) return known.page
