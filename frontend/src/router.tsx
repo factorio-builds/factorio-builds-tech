@@ -19,7 +19,11 @@ export function getRouter() {
   return createTanStackRouter({
     routeTree,
     scrollRestoration: true,
-    defaultPreload: "intent",
+    // On a touch screen the router preloads when the finger lands, so every
+    // swipe that starts on a card would download that build.
+    defaultPreload: globalThis.matchMedia?.("(hover: none)").matches
+      ? false
+      : "intent",
     context: { queryClient } satisfies RouterContext,
     // Hands the data that loaders fetched on the server to the browser. Without
     // it, the first client render has no data and doesn't match the HTML.

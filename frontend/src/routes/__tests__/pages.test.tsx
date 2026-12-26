@@ -1,4 +1,11 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react"
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { RouterProvider } from "@tanstack/react-router"
 import { http, HttpResponse } from "msw"
@@ -206,5 +213,49 @@ describe("pages", () => {
     await open(path)
 
     expect(screen.getByRole("heading", { name })).toBeInTheDocument()
+  })
+
+  describe("before a build is opened", () => {
+    let requested: string[]
+
+    beforeEach(() => {
+      requested = []
+      server.use(
+        http.get(api("/users/alice/builds"), () =>
+          HttpResponse.json({
+            builds: ["a", "b"].map((slug) => thinBuild({ slug, title: slug })),
+          })
+        ),
+        http.get(api("/builds/alice/:slug"), ({ params }) => {
+          requested.push(params.slug as string)
+          return HttpResponse.json(build)
+        })
+      )
+    })
+
+    it("downloads it when the mouse is on its link", async () => {
+      await open("/alice/builds")
+
+      await userEvent.hover(screen.getByRole("link", { name: "a" }))
+
+      await waitFor(() => expect(requested).toEqual(["a"]))
+    })
+
+    it("doesn't download it when a swipe starts on its link", async () => {
+      servePayload(payload)
+      vi.stubGlobal("matchMedia", (query: string) => ({
+        matches: query === "(hover: none)",
+        addListener: () => {},
+      }))
+      await open("/alice/builds")
+
+      fireEvent.touchStart(screen.getByRole("link", { name: "a" }))
+      await userEvent.click(screen.getByRole("link", { name: "b" }))
+
+      expect(
+        await screen.findByRole("heading", { name: "Solar field" })
+      ).toBeInTheDocument()
+      expect(requested).toEqual(["b"])
+    })
   })
 })
