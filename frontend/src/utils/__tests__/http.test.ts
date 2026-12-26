@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { http as mock, HttpResponse } from "msw"
+import { delay, http as mock, HttpResponse } from "msw"
 import { api, server } from "../../test/server"
 import { http, HttpError } from "../http"
 
@@ -33,6 +33,31 @@ describe("http", () => {
     await http.get("/builds", { params: { tags: ["/a/b", "/c/d"] } })
 
     expect(tags).toEqual(["/a/b", "/c/d"])
+  })
+
+  it("gives up on the server when the API never answers", async () => {
+    const timeout = vi
+      .spyOn(AbortSignal, "timeout")
+      .mockImplementation(() => AbortSignal.abort(new Error("too late")))
+    server.use(mock.get(api("/builds"), () => delay("infinite")))
+    const { signal } = new AbortController()
+
+    await expect(http.get("/builds")).rejects.toThrow("too late")
+    await expect(http.get("/builds", { signal })).rejects.toThrow("too late")
+    expect(timeout).toHaveBeenCalledWith(20_000)
+    timeout.mockRestore()
+  })
+
+  it("has no time limit in the browser", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout")
+    vi.stubGlobal("window", {})
+    server.use(mock.get(api("/builds"), () => HttpResponse.json({})))
+
+    await http.get("/builds")
+
+    expect(timeout).not.toHaveBeenCalled()
+    vi.unstubAllGlobals()
+    timeout.mockRestore()
   })
 
   it("uses an absolute URL as it is", async () => {
