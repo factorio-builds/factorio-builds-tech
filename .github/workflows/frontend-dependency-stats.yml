@@ -35,14 +35,6 @@ jobs:
       - name: Install dependencies
         uses: ./.github/actions/frontend-packages
 
-      - name: Restore Next.js build cache
-        uses: actions/cache@v3
-        with:
-          path: frontend/.next/cache
-          key: ${{ runner.os }}-frontend-stats-nextcache-${{ hashFiles('frontend/package-lock.json') }}
-          restore-keys: |
-            ${{ runner.os }}-frontend-stats-nextcache-
-
       - name: Build
         run: npm run build
         working-directory: ./frontend
