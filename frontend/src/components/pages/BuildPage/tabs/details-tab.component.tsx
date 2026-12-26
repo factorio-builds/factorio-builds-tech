@@ -1,4 +1,4 @@
-import ReactMarkdown from "react-markdown"
+import Description from "../../../ui/Description"
 import * as S from "../build-page.styles"
 import { TTabComponent } from "../tabs.component"
 import Tab from "./tab.component"
@@ -9,7 +9,9 @@ const DetailsTab: TTabComponent = (props) => {
       <h3>Description</h3>
       <S.Description>
         {props.build.description ? (
-          <ReactMarkdown>{props.build.description}</ReactMarkdown>
+          <Description canLoadPictures={!props.payload.loading}>
+            {props.build.description}
+          </Description>
         ) : (
           <em>No description provided</em>
         )}
