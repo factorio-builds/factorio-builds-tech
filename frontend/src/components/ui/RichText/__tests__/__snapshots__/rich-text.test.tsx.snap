@@ -7,8 +7,9 @@ exports[`<RichText /> > parses a title with item icon 1`] = `
   >
      
     <img
-      class="PJLV"
+      class="c-ccONvf"
       data-testid="item-icon"
+      loading="lazy"
       name="transport-belt"
       src="https://api.local.factorio.tech/assets/icon/64/item/transport-belt.png"
       type="item"
@@ -27,8 +28,9 @@ exports[`<RichText /> > parses a title with multiple item icons 1`] = `
   >
      
     <img
-      class="PJLV"
+      class="c-ccONvf"
       data-testid="item-icon"
+      loading="lazy"
       name="transport-belt"
       src="https://api.local.factorio.tech/assets/icon/64/item/transport-belt.png"
       type="item"
@@ -37,8 +39,9 @@ exports[`<RichText /> > parses a title with multiple item icons 1`] = `
        build name 
     </span>
     <img
-      class="PJLV"
+      class="c-ccONvf"
       data-testid="item-icon"
+      loading="lazy"
       name="fast-transport-belt"
       src="https://api.local.factorio.tech/assets/icon/64/item/fast-transport-belt.png"
       type="item"
