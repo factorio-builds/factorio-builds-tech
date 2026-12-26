@@ -126,6 +126,46 @@ public class PayloadEndpointsTests
         json.GetProperty("blueprint").GetProperty("label").GetString().Should().Be("Raw");
     }
 
+    /// <summary>
+    ///     Only an answer to a request with an origin has the CORS headers. Without `Vary`, a browser that opened the
+    ///     address reuses that answer for the website, and then refuses it because the CORS headers are missing.
+    /// </summary>
+    [Theory]
+    [InlineData("raw")]
+    [InlineData("json")]
+    public async Task RawAndJson_ShouldBeCachedPerOrigin(string endpoint)
+    {
+        const string origin = "http://localhost:3000";
+        var (client, _) = await api.CreateUser();
+        var hash = await client.CreatePayload();
+        var unknownHash = Hash.Compute(Guid.NewGuid().ToString());
+
+        foreach (var (url, status) in new[]
+        {
+            ($"/payloads/{hash}/{endpoint}", HttpStatusCode.OK),
+            ($"/payloads/{unknownHash}/{endpoint}", HttpStatusCode.NotFound),
+        })
+        {
+            var opened = await client.GetAsync(url);
+            opened.StatusCode.Should().Be(status);
+            opened.Headers.Vary.Should().Contain("Origin");
+            opened.Headers.Contains("Access-Control-Allow-Origin").Should().BeFalse();
+
+            var fetched = await client.SendAsync(new HttpRequestMessage(HttpMethod.Get, url) { Headers = { { "Origin", origin } } });
+            fetched.StatusCode.Should().Be(status);
+            fetched.Headers.Vary.Should().Contain("Origin");
+            fetched.Headers.GetValues("Access-Control-Allow-Origin").Should().Equal(origin);
+        }
+
+        var preflight = await client.SendAsync(new HttpRequestMessage(HttpMethod.Options, $"/payloads/{hash}/{endpoint}")
+        {
+            Headers = { { "Origin", origin }, { "Access-Control-Request-Method", "GET" } },
+        });
+        preflight.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        preflight.Headers.GetValues("Access-Control-Allow-Origin").Should().Equal(origin);
+        preflight.Headers.CacheControl.Should().BeNull();
+    }
+
     [Fact]
     public async Task Json_ShouldBeSentAsItWasEncoded()
     {
