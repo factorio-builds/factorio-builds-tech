@@ -110,8 +110,7 @@ public partial class PayloadController : ControllerBase
         if (encoded == null)
             return NotFound();
 
-        var envelope = await blueprintConverter.Decode(encoded);
-        return Ok(envelope);
+        return File(blueprintConverter.OpenJson(encoded), "application/json; charset=utf-8");
     }
 
     /// <summary>

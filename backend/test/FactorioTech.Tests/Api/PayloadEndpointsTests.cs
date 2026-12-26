@@ -3,8 +3,10 @@ using FactorioTech.Core.Domain;
 using FactorioTech.Tests.Helpers;
 using FluentAssertions;
 using SixLabors.ImageSharp;
+using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 using Xunit;
 
@@ -122,6 +124,26 @@ public class PayloadEndpointsTests
         (await client.GetStringAsync($"/payloads/{hash}/raw")).Should().Be(encoded);
         var json = await client.GetAsync($"/payloads/{hash}/json").ShouldReturn(HttpStatusCode.OK);
         json.GetProperty("blueprint").GetProperty("label").GetString().Should().Be("Raw");
+    }
+
+    [Fact]
+    public async Task Json_ShouldBeSentAsItWasEncoded()
+    {
+        var (client, _) = await api.CreateUser();
+        // spaces, precise numbers and fields that we don't know would get lost if it was parsed
+        var json = $@"{{""blueprint"": {{""item"":""blueprint"",""version"":281474976710656,""description"":""{Guid.NewGuid()}"",
+            ""entities"":[{{""entity_number"":1,""name"":""pipe"",""position"":{{""x"":0.123456789012345,""y"":-1}},""future_field"":true}}]}}}}";
+        using var compressed = new MemoryStream();
+        await using (var zlib = new ZLibStream(compressed, CompressionLevel.SmallestSize, leaveOpen: true))
+        {
+            await zlib.WriteAsync(Encoding.UTF8.GetBytes(json));
+        }
+
+        var hash = await client.CreatePayload("0" + Convert.ToBase64String(compressed.ToArray()));
+        var response = await client.GetAsync($"/payloads/{hash}/json");
+
+        response.Content.Headers.ContentType!.MediaType.Should().Be("application/json");
+        (await response.Content.ReadAsStringAsync()).Should().Be(json);
     }
 
     [Fact]
