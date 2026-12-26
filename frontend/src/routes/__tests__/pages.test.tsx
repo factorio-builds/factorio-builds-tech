@@ -17,6 +17,7 @@ async function open(path: string) {
   await act(async () => {
     render(<RouterProvider router={router} />)
   })
+  return router
 }
 
 const payload = blueprintPayload()
@@ -93,6 +94,16 @@ describe("pages", () => {
     await open("/alice/solar-field/edit")
 
     expect(await screen.findByLabelText(/^Title/)).toHaveValue("Solar field")
+  })
+
+  it("/$user/$slug/edit doesn't put the blueprint in the HTML", async () => {
+    serveBuild()
+
+    const router = await open("/alice/solar-field/edit")
+
+    const { loaderData } = router.state.matches[router.state.matches.length - 1]
+    expect(loaderData).toHaveProperty("build.title", "Solar field")
+    expect(JSON.stringify(loaderData)).not.toContain(payload.encoded)
   })
 
   it.each(["/alice/gone", "/alice/gone/edit"])(

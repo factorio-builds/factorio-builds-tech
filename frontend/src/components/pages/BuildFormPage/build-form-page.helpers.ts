@@ -3,7 +3,7 @@ import {
   ICreateBuildRequest,
   ICreateVersionRequest,
   IEditBuildRequest,
-  IFullBuild,
+  IEditableBuild,
 } from "../../../types/models"
 import { IFormValues, IValidFormValues } from "./build-form-page.d"
 
@@ -24,7 +24,7 @@ const baseInitialValues: IFormValues = {
   },
 }
 
-export const createInitialValues = (build?: IFullBuild): IFormValues => {
+export const createInitialValues = (build?: IEditableBuild): IFormValues => {
   if (!build) {
     return baseInitialValues
   }
