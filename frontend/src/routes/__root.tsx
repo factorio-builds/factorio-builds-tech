@@ -16,8 +16,6 @@ import { makeStore } from "../redux/store"
 import type { RouterContext } from "../router"
 import { publicConfigScript, publicRuntimeConfig } from "../utils/config"
 import AuthSync from "../components/AuthSync"
-import { AppInsightsContext } from "@microsoft/applicationinsights-react-js"
-import { initAppInsights, reactPlugin } from "../lib/appInsights"
 
 // Inject the static global styles into Stitches' registry at module load so
 // getCssText() picks them up on first render.
@@ -49,24 +47,25 @@ function RootComponent() {
 
   useEffect(() => {
     if (publicRuntimeConfig.enableApplicationInsights === "true") {
-      initAppInsights(publicRuntimeConfig.instrumentationKey)
+      // a third of the main bundle, so only visitors of a site that uses it load it
+      import("../lib/appInsights")
+        .then((m) => m.initAppInsights(publicRuntimeConfig.instrumentationKey))
+        .catch((err) => console.error("Failed to load telemetry", err))
     }
   }, [])
 
   return (
     <RootDocument>
-      <AppInsightsContext.Provider value={reactPlugin}>
-        <QueryClientProvider client={queryClient}>
-          <ReduxProvider store={store}>
-            <MediaContextProvider disableDynamicMediaQueries>
-              <SSRProvider>
-                <AuthSync />
-                <Outlet />
-              </SSRProvider>
-            </MediaContextProvider>
-          </ReduxProvider>
-        </QueryClientProvider>
-      </AppInsightsContext.Provider>
+      <QueryClientProvider client={queryClient}>
+        <ReduxProvider store={store}>
+          <MediaContextProvider disableDynamicMediaQueries>
+            <SSRProvider>
+              <AuthSync />
+              <Outlet />
+            </SSRProvider>
+          </MediaContextProvider>
+        </ReduxProvider>
+      </QueryClientProvider>
     </RootDocument>
   )
 }
