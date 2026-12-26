@@ -60,13 +60,14 @@ export function decodeBlueprint(
   return decodedObject
 }
 
-export function isValidBlueprint(blueprintString: string): boolean {
+/** Like decodeBlueprint, but returns undefined for an invalid string. */
+export function tryDecodeBlueprint(
+  blueprintString: string
+): ReturnType<typeof decodeBlueprint> | undefined {
   try {
-    decodeBlueprint(blueprintString)
-
-    return true
+    return decodeBlueprint(blueprintString)
   } catch {
-    return false
+    return undefined
   }
 }
 
