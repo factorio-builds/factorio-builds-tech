@@ -1,0 +1,33 @@
+name: Install the frontend packages
+description: >
+  Sets up Node and node_modules. A cached copy of node_modules is used if one was
+  made from the same lockfile, otherwise npm ci runs.
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version-file: frontend/.nvmrc
+        # npm's download cache takes as long to restore as npm ci saves with it
+        package-manager-cache: false
+
+    - uses: actions/cache/restore@v6
+      id: cache
+      with:
+        path: frontend/node_modules
+        key: node-modules-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('frontend/.nvmrc', 'frontend/.npmrc', 'frontend/package.json', 'frontend/package-lock.json') }}
+
+    - if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      working-directory: frontend
+      # none of the packages needs its install script
+      run: npm ci --ignore-scripts
+
+    # Before anything else writes to node_modules. Only on main, since a cache of a
+    # pull request can't be used by others and counts towards the 10 GB limit.
+    - if: steps.cache.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
+      uses: actions/cache/save@v6
+      with:
+        path: frontend/node_modules
+        key: ${{ steps.cache.outputs.cache-primary-key }}
