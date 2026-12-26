@@ -10,6 +10,7 @@ import Raw from "../../../icons/raw"
 import { IBlueprintPayload, IFullPayload } from "../../../types/models"
 import { countEntities, isBook } from "../../../utils/build"
 import { getSmallRendering } from "../../../utils/image"
+import { useLoadBlueprintString } from "../../pages/BuildPage/useBlueprintString"
 import { useBlueprintItemExplorer } from "../BlueprintItemExplorer/blueprint-item-explorer.provider"
 import BlueprintRequiredItems from "../BlueprintRequiredItems"
 import BuildIcon from "../BuildIcon"
@@ -42,7 +43,6 @@ interface IBlueprintItemPropsBlueprint extends IBaseBlueprintItemProps {
   tiles: IBlueprintPayload["tiles"]
   children?: React.ReactNode
   raw?: IFullPayload["_links"]["raw"]
-  encoded?: IFullPayload["encoded"]
 }
 
 type IBlueprintItemProps =
@@ -66,6 +66,7 @@ function BlueprintItem(props: IBlueprintItemProps): JSX.Element {
   const { loaded: largeImageIsLoaded } = useImage(
     wasZoomed ? props.image?.href : undefined
   )
+  const loadString = useLoadBlueprintString(props.hash)
   const { pressProps } = usePress({
     onPress: () => {
       toggleZoomedImage()
@@ -168,7 +169,7 @@ function BlueprintItem(props: IBlueprintItemProps): JSX.Element {
             <>
               {!props.isBook &&
                 bpItemExplorer.type === "readOnly" &&
-                (props.raw || props.encoded) && (
+                props.raw && (
                   <S.Buttons gutter={8} orientation="horizontal">
                     {!props.isBook && props.raw && (
                       <Link href={props.raw.href} passHref>
@@ -189,9 +190,9 @@ function BlueprintItem(props: IBlueprintItemProps): JSX.Element {
                         </Button>
                       </Link>
                     )}
-                    {!props.isBook && props.encoded && (
+                    {!props.isBook && props.raw && (
                       <CopyStringToClipboard
-                        toCopy={props.encoded}
+                        toCopy={loadString}
                         variant="cta"
                         size="small"
                       />
@@ -269,7 +270,6 @@ function BlueprintItem(props: IBlueprintItemProps): JSX.Element {
                   description={node.description}
                   image={node._links.rendering}
                   raw={node._links.raw}
-                  encoded={node.encoded}
                   entities={node.entities}
                   tiles={node.tiles}
                 />

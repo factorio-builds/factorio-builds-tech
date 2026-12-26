@@ -54,7 +54,7 @@ const BuildFormPage: React.FC<TBuildFormPage> = (props) => {
     queryKey: ["payload", editHash, { includeChildren: true }],
     queryFn: async ({ signal }) => {
       const res = await http.get<IFullPayload>(`/payloads/${editHash}`, {
-        params: { include_children: true },
+        params: { include_children: true, include_encoded: false },
         signal,
         accessToken,
       })
