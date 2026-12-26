@@ -17,7 +17,7 @@ public class AppConfig
         // doesn't hold up all others.
         public const int MaxConcurrentRequests = 2;
 
-        // The renderer returns images of up to 37 megapixels, which take about 150 MB each once decoded.
+        // A renderer that doesn't know our size limit returns up to 37 megapixels, about 150 MB once decoded.
         public const int MaxConcurrentProcessing = 1;
 
         // Includes the time spent waiting for other renderings

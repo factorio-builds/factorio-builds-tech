@@ -103,7 +103,7 @@ public partial class ImageService
             using var image = await Image.LoadAsync(imageData, timeout.Token);
             using var processedImage = new MemoryStream();
 
-            // upstream FBSR's web api has no size limit, so we have to scale down large blueprints ourselves
+            // only needed if the renderer doesn't know the size limit that FbsrClient sends
             if (image.Width > AppConfig.Rendering.MaxWidth || image.Height > AppConfig.Rendering.MaxHeight)
             {
                 image.Mutate(x => x.Resize(new ResizeOptions

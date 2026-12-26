@@ -28,7 +28,7 @@ blueprint = {
     }
 }
 encoded = "0" + base64.b64encode(zlib.compress(json.dumps(blueprint).encode())).decode()
-print(json.dumps({"blueprint": encoded, "return-single-image": True}))
+print(json.dumps({"blueprint": encoded, "return-single-image": True, "max_width": 200, "max_height": 200, "supersample": 2}))
 PY
 )"
 
@@ -41,4 +41,11 @@ if [[ "$(head -c 8 "${OUT}" | od -An -tx1 | tr -d ' \n')" != "89504e470d0a1a0a" 
     exit 1
 fi
 
-echo "ok: $(wc -c < "${OUT}" | tr -d ' ') bytes in ${OUT}"
+# width and height are at bytes 16 to 23 of a PNG
+read -r WIDTH HEIGHT < <(python3 -c 'import struct, sys; print(*struct.unpack(">II", open(sys.argv[1], "rb").read()[16:24]))' "${OUT}")
+if (( WIDTH > 200 || HEIGHT > 200 )); then
+    echo "the size limit was ignored: ${WIDTH}x${HEIGHT}" >&2
+    exit 1
+fi
+
+echo "ok: ${WIDTH}x${HEIGHT}, $(wc -c < "${OUT}" | tr -d ' ') bytes in ${OUT}"

@@ -62,6 +62,9 @@ public class FbsrClientTests
         var body = JsonDocument.Parse(handler.Body).RootElement;
         body.GetProperty("blueprint").GetString().Should().Be("0abc");
         body.GetProperty("return-single-image").GetBoolean().Should().BeTrue();
+        body.GetProperty("max_width").GetInt32().Should().Be(AppConfig.Rendering.MaxWidth);
+        body.GetProperty("max_height").GetInt32().Should().Be(AppConfig.Rendering.MaxHeight);
+        body.GetProperty("supersample").GetInt32().Should().Be(2);
     }
 
     [Fact]
