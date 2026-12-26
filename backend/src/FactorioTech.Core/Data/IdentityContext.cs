@@ -1,40 +1,23 @@
-using Duende.IdentityServer.EntityFramework.Entities;
-using Duende.IdentityServer.EntityFramework.Extensions;
-using Duende.IdentityServer.EntityFramework.Interfaces;
-using Duende.IdentityServer.EntityFramework.Options;
 using FactorioTech.Core.Domain;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
+using OpenIddict.EntityFrameworkCore.Models;
 
 namespace FactorioTech.Core.Data;
 
-public class PersistedGrantIdentityContext : IdentityDbContext<User, Role, Guid>, IPersistedGrantDbContext
+public abstract class IdentityContext : IdentityDbContext<User, Role, Guid>
 {
-    public DbSet<PersistedGrant> PersistedGrants { get; set; } = null!;
-    public DbSet<DeviceFlowCodes> DeviceFlowCodes { get; set; } = null!;
-    public DbSet<ServerSideSession> ServerSideSessions { get; set; } = null!;
-    public DbSet<Key> Keys { get; set; } = null!;
-    public DbSet<PushedAuthorizationRequest> PushedAuthorizationRequests { get; set; } = null!;
-
     private const string IdentitySchema = "identity";
-    private readonly IOptions<OperationalStoreOptions> operationalStoreOptions;
 
-    public PersistedGrantIdentityContext(DbContextOptions options,
-        IOptions<OperationalStoreOptions> operationalStoreOptions)
-        : base(options)
-    {
-        this.operationalStoreOptions = operationalStoreOptions;
-    }
-
-    public Task<int> SaveChangesAsync() => base.SaveChangesAsync();
+    protected IdentityContext(DbContextOptions options)
+        : base(options) {}
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
         CustomizeAspNetIdentity(builder);
-        CustomizeIdentityServer(builder);
+        CustomizeOpenIddict(builder);
     }
 
     private void CustomizeAspNetIdentity(ModelBuilder builder)
@@ -86,14 +69,13 @@ public class PersistedGrantIdentityContext : IdentityDbContext<User, Role, Guid>
         });
     }
 
-    private void CustomizeIdentityServer(ModelBuilder builder)
+    private static void CustomizeOpenIddict(ModelBuilder builder)
     {
-        builder.ConfigurePersistedGrantContext(operationalStoreOptions.Value);
+        builder.UseOpenIddict<Guid>();
 
-        builder.Entity<PersistedGrant>().ToTable(nameof(PersistedGrants), IdentitySchema);
-        builder.Entity<DeviceFlowCodes>().ToTable(nameof(DeviceFlowCodes), IdentitySchema);
-        builder.Entity<ServerSideSession>().ToTable(nameof(ServerSideSession), IdentitySchema);
-        builder.Entity<Key>().ToTable(nameof(Keys), IdentitySchema);
-        builder.Entity<PushedAuthorizationRequest>().ToTable(nameof(PushedAuthorizationRequests), IdentitySchema);
+        builder.Entity<OpenIddictEntityFrameworkCoreApplication<Guid>>().ToTable("OpenIddictApplications", IdentitySchema);
+        builder.Entity<OpenIddictEntityFrameworkCoreAuthorization<Guid>>().ToTable("OpenIddictAuthorizations", IdentitySchema);
+        builder.Entity<OpenIddictEntityFrameworkCoreScope<Guid>>().ToTable("OpenIddictScopes", IdentitySchema);
+        builder.Entity<OpenIddictEntityFrameworkCoreToken<Guid>>().ToTable("OpenIddictTokens", IdentitySchema);
     }
 }

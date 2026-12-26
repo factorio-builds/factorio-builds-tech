@@ -1,4 +1,3 @@
-using Duende.IdentityServer.Services;
 using FactorioTech.Core;
 using FactorioTech.Core.Domain;
 using FactorioTech.Identity.Extensions;
@@ -16,34 +15,25 @@ public class LogoutModel : PageModel
 {
     private readonly SignInManager<User> signInManager;
     private readonly ILogger<LogoutModel> logger;
-    private readonly IIdentityServerInteractionService interaction;
 
     public Uri FrontendUri { get; }
 
     public LogoutModel(
         SignInManager<User> signInManager,
         ILogger<LogoutModel> logger,
-        IOptions<AppConfig> appConfig,
-        IIdentityServerInteractionService interaction)
+        IOptions<AppConfig> appConfig)
     {
         this.logger = logger;
-        this.interaction = interaction;
         this.signInManager = signInManager;
         FrontendUri = appConfig.Value.WebUri;
     }
 
-    public async Task<IActionResult> OnGetAsync(string? logoutId = null)
+    public async Task<IActionResult> OnGetAsync()
     {
         if (User.Identity?.IsAuthenticated == true)
         {
             await signInManager.SignOutAsync();
             logger.LogInformation("User logged out");
-
-            var context = await interaction.GetLogoutContextAsync(logoutId);
-            if (context.PostLogoutRedirectUri != null)
-            {
-                return Redirect(context.PostLogoutRedirectUri);
-            }
         }
 
         return Page();

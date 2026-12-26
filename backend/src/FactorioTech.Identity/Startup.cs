@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Logging;
-using System.Security.Cryptography.X509Certificates;
+using static OpenIddict.Abstractions.OpenIddictConstants;
 
 namespace FactorioTech.Identity;
 
@@ -62,23 +62,42 @@ public class Startup
         {
             options.User.RequireUniqueEmail = true;
             options.User.AllowedUserNameCharacters = AppConfig.Policies.Slug.AllowedCharacters;
+            options.ClaimsIdentity.UserIdClaimType = Claims.Subject;
+            options.ClaimsIdentity.UserNameClaimType = Claims.Name;
+            options.ClaimsIdentity.RoleClaimType = Claims.Role;
         });
 
         services.AddTransient<IUserValidator<User>, CustomUserNamePolicy>();
 
-        var oAuthClientConfig = configuration.Get<OAuthClientConfig>() ?? new OAuthClientConfig();
+        services.Configure<OAuthClientConfig>(configuration);
 
-        services.AddIdentityServer(options =>
+        var keysDir = Path.Join(appConfig.ProtectedDataDir, "keys");
+        services.AddOpenIddict()
+            .AddCore(options => options.UseEntityFrameworkCore()
+                .UseDbContext<AppDbContext>()
+                .ReplaceDefaultEntities<Guid>())
+            .AddServer(options =>
             {
-                options.UserInteraction.ErrorUrl = "/errors/500";
-                // todo
-                // options.KeyManagement.KeyPath = Path.Join(appConfig.ProtectedDataDir, "keys");
-            })
-            .AddAspNetIdentity<User>()
-            .AddProfileService<CustomProfileService>()
-            .AddOperationalStore<AppDbContext>()
-            .AddInMemoryIdentityResources(IdentityConfig.GetIdentityResources())
-            .AddInMemoryClients(IdentityConfig.GetClients(environment, appConfig, oAuthClientConfig.OAuthClients));
+                options.SetAuthorizationEndpointUris(OpenIdEndpoints.AuthorizePath)
+                    .SetTokenEndpointUris(OpenIdEndpoints.TokenPath)
+                    .SetEndSessionEndpointUris(OpenIdEndpoints.EndSessionPath);
+
+                options.AllowAuthorizationCodeFlow()
+                    .RequireProofKeyForCodeExchange();
+
+                options.RegisterScopes(Scopes.Email, Scopes.Profile);
+
+                options.AddSigningKey(ServerKeys.LoadOrCreate(keysDir, "signing"))
+                    .AddEncryptionKey(ServerKeys.LoadOrCreate(keysDir, "encryption"));
+
+                // the API only checks the signature
+                options.DisableAccessTokenEncryption();
+
+                options.UseAspNetCore()
+                    .EnableAuthorizationEndpointPassthrough()
+                    .EnableEndSessionEndpointPassthrough()
+                    .EnableErrorPassthrough();
+            });
 
         services.ConfigureApplicationCookie(options =>
         {
@@ -147,7 +166,6 @@ public class Startup
         }
 
         services.AddTransient<DevDataSeeder>();
-        services.AddTransient<CustomProfileService>();
     }
 
     public void Configure(IApplicationBuilder app, IWebHostEnvironment env)
@@ -177,17 +195,20 @@ public class Startup
         app.UseStaticFiles();
         app.UseRouting();
         app.UseCors();
-        app.UseIdentityServer();
+        app.UseAuthentication();
         app.UseAuthorization();
 
         app.UseEndpoints(endpoints =>
         {
             endpoints.MapRazorPages();
+            endpoints.MapOpenIdEndpoints();
         });
 
         if (!environment.IsProduction())
         {
             app.EnsureDevelopmentDataIsSeeded();
         }
+
+        app.EnsureOAuthClientsAreRegistered();
     }
 }

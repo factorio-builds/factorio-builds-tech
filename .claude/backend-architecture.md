@@ -8,7 +8,7 @@ ASP.NET Core 10 monolith split into three projects under `backend/src/`. Follow 
 backend/src/
 ├── FactorioTech.Api/         # HTTP layer: controllers, view models, mappers, link builders
 ├── FactorioTech.Core/        # Domain model, EF Core context, business services
-└── FactorioTech.Identity/    # Duende IdentityServer + ASP.NET Identity (separate host)
+└── FactorioTech.Identity/    # OpenIddict + ASP.NET Identity (separate host)
 backend/test/FactorioTech.Tests/
 ```
 
@@ -98,7 +98,7 @@ Located in `Core/Domain`. Rules:
 
 ### Database access
 
-- Single `AppDbContext` (`Core/Data/AppDbContext.cs`). It extends `PersistedGrantIdentityContext` so IdentityServer tables share the schema.
+- Single `AppDbContext` (`Core/Data/AppDbContext.cs`). It extends `IdentityContext`, which has the tables of ASP.NET Identity and OpenIddict.
 - Entity configuration is centralised in `OnModelCreating`. New entities → add a `DbSet`, register in `OnModelCreating`, generate a migration:
   ```bash
   dotnet ef migrations add "xxx" -o Data/Migrations -c AppDbContext \

@@ -1,7 +1,5 @@
-using Duende.IdentityServer.EntityFramework.Options;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
-using Microsoft.Extensions.Options;
 
 namespace FactorioTech.Core.Data;
 
@@ -14,6 +12,6 @@ public class AppDbContextFactory : IDesignTimeDbContextFactory<AppDbContext>
     {
         var optionsBuilder = new DbContextOptionsBuilder<AppDbContext>();
         optionsBuilder.UseNpgsql(connectionString, o => o.UseNodaTime());
-        return new AppDbContext(optionsBuilder.Options, Options.Create(new OperationalStoreOptions()));
+        return new AppDbContext(optionsBuilder.Options);
     }
 }

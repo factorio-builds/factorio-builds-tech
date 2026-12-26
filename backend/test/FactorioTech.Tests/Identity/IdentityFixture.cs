@@ -1,5 +1,4 @@
 using AspNet.Security.OAuth.GitHub;
-using Duende.IdentityServer.Configuration;
 using FactorioTech.Tests.Helpers;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -59,12 +58,12 @@ public class IdentityFixture : IAsyncLifetime
                 ["OAuthProviders:GitHub:ClientSecret"] = "test",
                 ["OAuthProviders:Discord:ClientId"] = "test",
                 ["OAuthProviders:Discord:ClientSecret"] = "test",
+                ["AppConfig:ProtectedDataDir"] = keyPath,
             }));
             builder.ConfigureTestServices(services =>
             {
                 services.Configure<GitHubAuthenticationOptions>(GitHubAuthenticationDefaults.AuthenticationScheme,
                     options => options.BackchannelHttpHandler = gitHub);
-                services.PostConfigure<IdentityServerOptions>(options => options.KeyManagement.KeyPath = keyPath);
             });
         });
     }

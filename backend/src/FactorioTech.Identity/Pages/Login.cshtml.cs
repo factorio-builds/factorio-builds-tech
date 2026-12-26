@@ -1,4 +1,3 @@
-using Duende.IdentityServer.Extensions;
 using FactorioTech.Core.Domain;
 using FactorioTech.Identity.Extensions;
 using Microsoft.AspNetCore.Authentication;
@@ -53,7 +52,7 @@ public class LoginModel : PageModel
     {
         ReturnUrl = returnUrl ?? Url.Page("./Manage/Index")!;
 
-        if (User.IsAuthenticated())
+        if (User.Identity?.IsAuthenticated == true)
         {
             logger.LogInformation("User is already logged in");
             return LocalRedirect(ReturnUrl);

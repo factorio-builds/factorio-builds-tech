@@ -1,15 +1,13 @@
-using Duende.IdentityServer.EntityFramework.Options;
 using FactorioTech.Core.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
-using Microsoft.Extensions.Options;
 using NodaTime;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace FactorioTech.Core.Data;
 
-public class AppDbContext : PersistedGrantIdentityContext
+public class AppDbContext : IdentityContext
 {
     private static readonly JsonSerializerOptions JsonSerializerOptions = new()
     {
@@ -23,10 +21,8 @@ public class AppDbContext : PersistedGrantIdentityContext
     public DbSet<Payload> Payloads { get; set; } = null!;
     public DbSet<Favorite> Favorites { get; set; } = null!;
 
-    public AppDbContext(
-        DbContextOptions<AppDbContext> options,
-        IOptions<OperationalStoreOptions> operationalStoreOptions)
-        : base(options, operationalStoreOptions) {}
+    public AppDbContext(DbContextOptions<AppDbContext> options)
+        : base(options) {}
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

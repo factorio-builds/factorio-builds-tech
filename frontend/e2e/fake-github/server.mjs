@@ -9,7 +9,8 @@ import { createServer } from "node:https"
 const user = {
   id: 424242,
   login: "e2e-engineer",
-  name: "E2E Engineer",
+  // the longest name that is allowed, in letters that make for long tokens
+  name: "Ж".repeat(100),
   email: "e2e-engineer@example.com",
 }
 

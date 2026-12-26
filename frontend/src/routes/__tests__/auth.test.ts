@@ -68,7 +68,7 @@ const session = (changes: object = {}) =>
   signCookie(
     {
       access_token: "access",
-      id_token: idToken({ preferred_username: "alice" }),
+      user: { sub: "1", username: "alice" },
       expires_at: Math.floor(Date.now() / 1000) + 300,
       ...changes,
     },
@@ -117,7 +117,7 @@ describe("login", () => {
       response_type: "code",
       redirect_uri: `${publicRuntimeConfig.webUrl}/api/auth/callback`,
       // the scopes that the identity server knows, it rejects others
-      scope: "openid profile email offline_access",
+      scope: "openid profile email",
       code_challenge: expect.any(String),
       code_challenge_method: "S256",
       state: expect.any(String),
@@ -189,6 +189,31 @@ describe("callback", () => {
     })
   })
 
+  it("keeps the session cookie below the limit of 4 KB for long names", async () => {
+    const name = "Ж".repeat(100)
+    server.use(
+      http.post(`${issuer}/connect/token`, () =>
+        HttpResponse.json({
+          // LoginTests.cs checks that the real one isn't longer
+          access_token: "a".repeat(1500),
+          token_type: "Bearer",
+          id_token: idToken({ username: "u".repeat(100), name }),
+          refresh_token: "r".repeat(2000),
+        })
+      )
+    )
+    const { tx, state } = await login()
+
+    const response = await call(`callback?code=abc&state=${state}`, {
+      auth_tx: tx,
+    })
+
+    const header = response.headers
+      .getSetCookie()
+      .find((cookie) => cookie.startsWith("factorio_session="))!
+    expect(header.length).toBeLessThan(4096)
+  })
+
   it("sends the public redirect URI behind a proxy", async () => {
     let redirectUri: string | null = null
     server.use(
@@ -251,7 +276,7 @@ describe("me", () => {
   it.each([
     ["no session", async () => undefined],
     ["an expired session", () => session({ expires_at: 1 })],
-    ["an unreadable id token", () => session({ id_token: "nonsense" })],
+    ["a session from before it had a user", () => session({ user: undefined })],
     ["a forged session", () => signCookie({ access_token: "x" }, "guess")],
   ])("is a 401 for %s", async (_, create) => {
     const cookie = await create()
@@ -272,7 +297,10 @@ describe("logout", () => {
 
     const location = new URL(response.headers.get("location")!)
     expect(location.pathname).toBe("/connect/endsession")
-    expect(location.searchParams.get("id_token_hint")).toBeTruthy()
+    expect(Object.fromEntries(location.searchParams)).toEqual({
+      client_id: serverRuntimeConfig.clientId,
+      post_logout_redirect_uri: publicRuntimeConfig.webUrl,
+    })
     expect(setCookies(response).factorio_session).toMatchObject({
       value: "",
       attributes: expect.arrayContaining(["Max-Age=0"]),
@@ -283,7 +311,6 @@ describe("logout", () => {
     const response = await call("logout")
 
     expect(response.status).toBe(302)
-    expect(response.headers.get("location")).not.toContain("id_token_hint")
   })
 })
 

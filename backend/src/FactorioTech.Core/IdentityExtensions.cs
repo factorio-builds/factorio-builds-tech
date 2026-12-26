@@ -1,6 +1,6 @@
 using FactorioTech.Core.Domain;
-using Duende.IdentityModel;
 using System.Security.Claims;
+using static OpenIddict.Abstractions.OpenIddictConstants;
 
 namespace FactorioTech.Core;
 
@@ -8,7 +8,7 @@ public static class IdentityExtensions
 {
     public static string GetUserName(this ClaimsPrincipal principal) =>
         principal.FindFirstValue("username")
-        ?? principal.FindFirstValue(JwtClaimTypes.Name)
+        ?? principal.FindFirstValue(Claims.Name)
         ?? throw new Exception("UserName not found in principal");
 
     public static Guid GetUserId(this ClaimsPrincipal principal) => 
@@ -18,7 +18,7 @@ public static class IdentityExtensions
     {
         if (Guid.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
             return userId;
-        if (Guid.TryParse(principal.FindFirstValue(JwtClaimTypes.Subject), out var sub))
+        if (Guid.TryParse(principal.FindFirstValue(Claims.Subject), out var sub))
             return sub;
         return null;
     }
