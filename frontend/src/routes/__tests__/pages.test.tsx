@@ -250,10 +250,45 @@ describe("pages", () => {
       )
     })
 
-    it("downloads it when the mouse is on its link", async () => {
+    // longer than the router waits before it preloads
+    const rest = () => new Promise((resolve) => setTimeout(resolve, 100))
+
+    it("downloads it once when the mouse moves on its link", async () => {
+      const router = await open("/alice/builds")
+      const preload = vi.spyOn(router, "preloadRoute")
+      const link = screen.getByRole("link", { name: "a" })
+
+      fireEvent.mouseEnter(link)
+      for (const movement of [{ movementX: 1 }, { movementY: -1 }]) {
+        fireEvent.mouseMove(link, movement)
+        await rest()
+      }
+
+      await waitFor(() => expect(requested).toEqual(["a"]))
+      expect(preload).toHaveBeenCalledOnce()
+    })
+
+    it("doesn't download it when its link scrolls under a resting mouse", async () => {
+      await open("/alice/builds")
+      const [a, b] = ["a", "b"].map((name) =>
+        screen.getByRole("link", { name })
+      )
+
+      for (const link of [a, b]) {
+        fireEvent.mouseEnter(link)
+        fireEvent.mouseMove(link, { movementX: 0, movementY: 0 })
+        await rest()
+        if (link === a) fireEvent.mouseLeave(link)
+      }
+      fireEvent.mouseMove(b, { movementX: 1 })
+
+      await waitFor(() => expect(requested).toEqual(["b"]))
+    })
+
+    it("downloads it when its link gets the keyboard focus", async () => {
       await open("/alice/builds")
 
-      await userEvent.hover(screen.getByRole("link", { name: "a" }))
+      act(() => screen.getByRole("link", { name: "a" }).focus())
 
       await waitFor(() => expect(requested).toEqual(["a"]))
     })

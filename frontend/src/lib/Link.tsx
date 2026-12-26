@@ -1,5 +1,5 @@
-import React, { forwardRef } from "react"
-import { Link as TSLink } from "@tanstack/react-router"
+import React, { forwardRef, useRef } from "react"
+import { createLink } from "@tanstack/react-router"
 
 // next/link compat shim.
 // Accepts `href` (the next-style prop) and forwards internal navigation to
@@ -57,6 +57,33 @@ function isPassHrefCandidate(node: React.ReactNode): boolean {
   if (node.type === React.Fragment) return false
   return true
 }
+
+// The router preloads in `onMouseEnter`, which also fires when the page scrolls
+// under a resting mouse. The first move on the link is what shows interest.
+// After a scroll, WebKit sends a `mousemove` too, but with a movement of 0.
+const Anchor = forwardRef<HTMLAnchorElement, AnchorProps>(function Anchor(
+  { onMouseEnter, ...props },
+  ref
+) {
+  const hasMoved = useRef(false)
+
+  return (
+    <a
+      {...props}
+      ref={ref}
+      onMouseEnter={() => {
+        hasMoved.current = false
+      }}
+      onMouseMove={(e) => {
+        if (hasMoved.current || (!e.movementX && !e.movementY)) return
+        hasMoved.current = true
+        onMouseEnter?.(e)
+      }}
+    />
+  )
+})
+
+const RouterLink = createLink(Anchor)
 
 const Link = forwardRef<HTMLAnchorElement, LinkProps>(function Link(
   { href, children, passHref, prefetch: _pf, replace, ...rest },
@@ -127,14 +154,14 @@ const Link = forwardRef<HTMLAnchorElement, LinkProps>(function Link(
   }
 
   return (
-    <TSLink
-      ref={ref as React.Ref<HTMLAnchorElement>}
+    <RouterLink
+      ref={ref}
       to={url}
       replace={replace}
       {...anchorProps}
     >
       {resolvedChildren as React.ReactNode}
-    </TSLink>
+    </RouterLink>
   )
 })
 
