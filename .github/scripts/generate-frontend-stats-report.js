@@ -114,7 +114,7 @@ function generate(currentDir, baselineDir) {
   md += `| Direct Dependencies | ${diffCount(current.dependencyCount, baseline?.dependencyCount)} |\n`;
   md += `| Dev Dependencies | ${diffCount(current.devDependencyCount, baseline?.devDependencyCount)} |\n`;
   md += `| node_modules Size | ${diffSize(current.nodeModulesSizeBytes, baseline?.nodeModulesSizeBytes)} |\n`;
-  md += `| Build Output Size (.next minus cache) | ${diffSize(current.buildSizeBytes, baseline?.buildSizeBytes)} |\n`;
+  md += `| Build Output Size (dist) | ${diffSize(current.buildSizeBytes, baseline?.buildSizeBytes)} |\n`;
   md += `| Vulnerabilities | ${formatVulns(current.vulnerabilities, baseline?.vulnerabilities)} |\n`;
   md += `\n`;
 

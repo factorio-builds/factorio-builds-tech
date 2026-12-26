@@ -70,10 +70,7 @@ const deps = Object.keys(pkg.dependencies || {}).sort();
 const devDeps = Object.keys(pkg.devDependencies || {}).sort();
 
 const nmBytes = dirSize(path.join(FRONTEND_DIR, 'node_modules'));
-const nextDir = path.join(FRONTEND_DIR, '.next');
-const nextTotal = dirSize(nextDir);
-const nextCache = dirSize(path.join(nextDir, 'cache'));
-const buildBytes = Math.max(0, nextTotal - nextCache);
+const buildBytes = dirSize(path.join(FRONTEND_DIR, 'dist'));
 
 const emptyVulns = { info: 0, low: 0, moderate: 0, high: 0, critical: 0 };
 let vulns = emptyVulns;
@@ -117,7 +114,7 @@ node -e "
   console.log('  ' + s.packageCount + ' total packages in lockfile (v' + s.lockfileVersion + ')');
   console.log('  ' + s.dependencyCount + ' direct deps + ' + s.devDependencyCount + ' devDeps');
   console.log('  node_modules: ' + s.nodeModulesSize);
-  console.log('  build (.next minus cache): ' + s.buildSize);
+  console.log('  build (dist): ' + s.buildSize);
   const v = s.vulnerabilities;
   console.log('  vulns: ' + v.critical + ' crit / ' + v.high + ' high / ' + v.moderate + ' mod / ' + v.low + ' low / ' + v.info + ' info');
 "
