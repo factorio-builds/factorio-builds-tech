@@ -172,6 +172,38 @@ public class BuildsServiceTests : IClassFixture<TestDatabase>, IAsyncLifetime
 
     [Fact]
     [Trait("Type", "Slow")]
+    public async Task GetBuilds_ShouldLoadEverythingButTheDescriptionAndTheSearchVector()
+    {
+        var owner = await new UserBuilder().Save(dbContext);
+        var payload = await new PayloadBuilder().WithEncoded(TestData.SimpleBlueprintEncoded).Save(dbContext);
+        await service.CreateOrAddVersion(new BuildService.CreateRequest(
+            owner.UserName, "test-1", "test blueprint 1", "the description", new[] { "/belt/balancer" },
+            (payload.Hash, null, null, new[] { new GameIcon(IconType.Item, "transport-belt") }),
+            null), new NullTempCoverHandle(), owner.ToClaimsPrincipal());
+        await dbContext.Builds.ExecuteUpdateAsync(b => b.SetProperty(x => x.FollowerCount, 3));
+        dbContext.ClearCache();
+
+        var (builds, _, _) = await service.GetBuilds(
+            (1, 100),
+            (BuildService.SortField.Title, BuildService.SortDirection.Asc),
+            Array.Empty<string>(),
+            "description", null, null);
+
+        var build = builds.Should().ContainSingle().Subject;
+        build.Description.Should().BeNull();
+        build.SearchVector.Should().BeNull();
+        dbContext.ChangeTracker.Entries<Build>().Should().BeEmpty();
+
+        // a new column that is missing in the list fails here
+        var saved = await dbContext.Builds.AsNoTracking().SingleAsync();
+        saved.Description.Should().Be("the description");
+        build.Should().BeEquivalentTo(saved, options => options
+            .Excluding(b => b.Description)
+            .Excluding(b => b.SearchVector));
+    }
+
+    [Fact]
+    [Trait("Type", "Slow")]
     public async Task CreateOrAddVersion_ShouldSaveBlueprintGraph_WhenAddingANewBlueprint()
     {
         var owner = await new UserBuilder().Save(dbContext);

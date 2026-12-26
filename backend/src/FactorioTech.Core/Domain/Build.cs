@@ -1,6 +1,7 @@
 using NodaTime;
 using NpgsqlTypes;
 using System.ComponentModel.DataAnnotations;
+using System.Linq.Expressions;
 
 namespace FactorioTech.Core.Domain;
 
@@ -96,6 +97,31 @@ public class Build
         Tags = tags.Distinct().ToArray();
         CoverMeta = coverMeta;
     }
+
+    /// <summary>
+    ///     A build for a list: without <see cref="Description"/> and <see cref="SearchVector"/>, which are most of
+    ///     a row's bytes and which no list shows. Both are null even if the build has them, so such a build is only
+    ///     for reading. EF doesn't track it. Never attach it to a context: saving it would delete the description.
+    /// </summary>
+    public static readonly Expression<Func<Build, Build>> ListItem = b => new Build
+    {
+        BuildId = b.BuildId,
+        OwnerId = b.OwnerId,
+        CreatedAt = b.CreatedAt,
+        UpdatedAt = b.UpdatedAt,
+        Slug = b.Slug,
+        Title = b.Title,
+        NormalizedSlug = b.NormalizedSlug,
+        OwnerSlug = b.OwnerSlug,
+        NormalizedOwnerSlug = b.NormalizedOwnerSlug,
+        LatestGameVersion = b.LatestGameVersion,
+        LatestType = b.LatestType,
+        Icons = b.Icons,
+        Tags = b.Tags,
+        CoverMeta = b.CoverMeta,
+        LatestVersionId = b.LatestVersionId,
+        FollowerCount = b.FollowerCount,
+    };
 
 #pragma warning disable 8618 // required for EF
     private Build() { }
