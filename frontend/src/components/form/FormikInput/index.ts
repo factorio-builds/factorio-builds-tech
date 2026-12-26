@@ -1,1 +1,1 @@
-export { default } from "./formik-input.component"
+export { default, loadMarkdownEditor } from "./formik-input.component"
