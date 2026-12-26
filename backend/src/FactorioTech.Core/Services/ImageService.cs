@@ -200,6 +200,15 @@ public partial class ImageService
 
     private async Task<(Size Size, IImageFormat Format)> ProcessCover(Stream stream, CropRectangle? crop, Stream output)
     {
+        using var buffer = new MemoryStream();
+        if (!stream.CanSeek)
+        {
+            // a download can be read only once
+            await stream.CopyToAsync(buffer);
+            buffer.Position = 0;
+            stream = buffer;
+        }
+
         // a small file can hold a huge image, so check the size before decoding it
         var info = await Image.IdentifyAsync(CoverConfiguration, stream);
         if (info != null && (long)info.Width * info.Height > AppConfig.Cover.MaxUploadPixels)

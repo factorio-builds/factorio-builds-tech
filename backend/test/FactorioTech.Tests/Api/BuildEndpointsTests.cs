@@ -1,8 +1,11 @@
 using FactorioTech.Core.Domain;
+using FactorioTech.Core.Services;
 using FactorioTech.Tests.Helpers;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using SixLabors.ImageSharp;
+using System.IO.Compression;
 using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -162,6 +165,22 @@ public class BuildEndpointsTests
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await response.Content.ReadAsStringAsync()).Should().Contain("too large");
+    }
+
+    [Fact]
+    public async Task SaveCroppedCover_ShouldAcceptADownload_ThatCanBeReadOnlyOnce()
+    {
+        var compressed = new MemoryStream();
+        await using (var zlib = new ZLibStream(compressed, CompressionLevel.Fastest, leaveOpen: true))
+            await zlib.WriteAsync(TestImage.Png(1200, 600));
+        compressed.Position = 0;
+        await using var download = new ZLibStream(compressed, CompressionMode.Decompress);
+        using var scope = api.Services.CreateScope();
+
+        await using var cover = await scope.ServiceProvider.GetRequiredService<ImageService>().SaveCroppedCover(download);
+
+        cover.Meta.Width.Should().Be(800);
+        cover.Meta.Height.Should().Be(400);
     }
 
     [Fact]
