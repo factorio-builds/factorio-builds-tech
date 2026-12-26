@@ -1,4 +1,12 @@
 import { styled } from "../../../design/stitches.config"
+import { toolbarIcons, toolbarIconUrl } from "./toolbar-icons"
+
+const iconStyles = Object.fromEntries(
+  Object.entries(toolbarIcons).map(([name, path]) => [
+    `.editor-toolbar .${name} i`,
+    { maskImage: toolbarIconUrl(path) },
+  ])
+)
 
 export const StyledMarkdownEditor = styled("div", {
   ".EasyMDEContainer:focus-within .CodeMirror, .EasyMDEContainer:focus-within .editor-toolbar":
@@ -44,6 +52,20 @@ export const StyledMarkdownEditor = styled("div", {
       border: "none",
     },
   },
+
+  // The masks below cut the icons out of the text color.
+  ".editor-toolbar button i": {
+    display: "inline-block",
+    width: "16px",
+    height: "16px",
+    verticalAlign: "middle",
+    background: "currentColor",
+
+    "@media (forced-colors: active)": {
+      background: "ButtonText",
+    },
+  },
+  ...iconStyles,
 
   ".editor-toolbar.disabled-for-preview button:not(.no-disable)": {
     opacity: 0.4,
