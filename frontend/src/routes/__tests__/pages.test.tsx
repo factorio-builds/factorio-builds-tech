@@ -1,4 +1,5 @@
-import { act, render, screen } from "@testing-library/react"
+import { act, render, screen, waitFor, within } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 import { RouterProvider } from "@tanstack/react-router"
 import { http, HttpResponse } from "msw"
 import { getRouter } from "../../router"
@@ -134,6 +135,54 @@ describe("pages", () => {
       "href",
       "/alice/solar-field"
     )
+  })
+
+  it("/$user/builds loads the other pages when asked, also after an error", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    const slugs: Record<string, string[]> = {
+      1: ["c", "b"],
+      // "b" again, as if a build was added after the first request
+      2: ["b", "d"],
+      3: ["a"],
+    }
+    let isDown = true
+    server.use(
+      http.get(api("/users/alice/builds"), ({ request }) => {
+        const page = new URL(request.url).searchParams.get("page") as string
+        if (page === "3" && isDown) {
+          return HttpResponse.json({}, { status: 500 })
+        }
+        return HttpResponse.json({
+          builds: slugs[page].map((slug) => thinBuild({ slug, title: slug })),
+          _links: page === "3" ? {} : { next: { href: "next" } },
+        })
+      })
+    )
+    const user = userEvent.setup()
+    const titles = () =>
+      screen
+        .getAllByRole("row")
+        .slice(1)
+        .map((row) => within(row).getByRole("link").textContent)
+    const count = () => screen.getByText(/^\d+\+?$/).textContent
+
+    await open("/alice/builds")
+    expect(titles()).toEqual(["b", "c"])
+    expect(count()).toBe("2+")
+
+    await user.click(screen.getByRole("button", { name: "Show all builds" }))
+    expect(await screen.findByRole("alert")).toBeInTheDocument()
+    expect(titles()).toEqual(["b", "c", "d"])
+    expect(count()).toBe("3+")
+
+    isDown = false
+    await user.click(screen.getByRole("button", { name: "Try again" }))
+    await waitFor(() => expect(count()).toBe("4"))
+    expect(titles()).toEqual(["a", "b", "c", "d"])
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole("button", { name: /all builds|again/ })
+    ).not.toBeInTheDocument()
   })
 
   it("/$user/builds shows no builds when the request fails", async () => {
