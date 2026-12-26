@@ -82,8 +82,28 @@ public class OtherEndpointsTests
     }
 
     [Fact]
-    public async Task GameIcon_ShouldNotBeFound_WhenTheGameHasNoSuchIcon() =>
-        await api.CreateClient().GetAsync("/assets/icon/64/item/does-not-exist.png").ShouldReturn(HttpStatusCode.NotFound);
+    public async Task GameIcon_ShouldOnlyBeReadOnce()
+    {
+        var container = api.Blobs.GetBlobContainerClient("factorio");
+        await container.CreateIfNotExistsAsync();
+        var blob = container.GetBlobClient("1.1.61/data/base/graphics/icons/read-once.png");
+        await blob.UploadAsync(new MemoryStream(TestImage.Png(120, 64)), overwrite: true);
+        const string url = "/assets/icon/64/item/read-once.png";
+
+        var first = await api.CreateClient().GetByteArrayAsync(url);
+        await blob.DeleteAsync();
+
+        (await api.CreateClient().GetByteArrayAsync(url)).Should().Equal(first);
+    }
+
+    [Fact]
+    public async Task GameIcon_ShouldNotBeFound_WhenTheGameHasNoSuchIcon()
+    {
+        var response = await api.CreateClient().GetAsync("/assets/icon/64/item/does-not-exist.png");
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        response.Headers.CacheControl!.ToString().Should().Be("no-cache");
+    }
 
     /// <summary>
     ///     The frontend's API client is generated from this document.
