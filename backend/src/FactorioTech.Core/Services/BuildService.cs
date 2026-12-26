@@ -190,16 +190,23 @@ public partial class BuildService
         return string.Join(" | ", words);
     }
 
-    public async Task<(Build? Build, bool IsFollower)> GetDetails(string owner, string slug, ClaimsPrincipal principal)
+    /// <param name="includePayload">Whether to load the payload of the latest version, which can be several megabytes</param>
+    public async Task<(Build? Build, bool IsFollower)> GetDetails(string owner, string slug, ClaimsPrincipal principal, bool includePayload)
     {
-        var build = await dbContext.Builds.AsNoTracking()
+        var query = dbContext.Builds.AsNoTracking()
             .Where(b => b.NormalizedOwnerSlug == owner.ToUpperInvariant()
                         && b.NormalizedSlug == slug.ToUpperInvariant())
             .Include(b => b.Owner)
-            .Include(b => b.LatestVersion!).ThenInclude(v => v.Payload)
-            .FirstOrDefaultAsync();
+            .Include(b => b.LatestVersion)
+            .AsQueryable();
 
-        if (build?.LatestVersion?.Payload == null)
+        if (includePayload)
+        {
+            query = query.Include(b => b.LatestVersion!).ThenInclude(v => v.Payload);
+        }
+
+        var build = await query.FirstOrDefaultAsync();
+        if (build?.LatestVersion == null)
             return (null, false);
 
         var currentUserId = principal.TryGetUserId();
