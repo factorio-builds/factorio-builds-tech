@@ -15,13 +15,27 @@ Mod portal credentials are not needed: the vanilla profile (base game and Space 
 
 The image runs as `linux/amd64`, because the bundled WebP encoder has no arm64 Linux build. On Apple Silicon it's emulated, which makes the asset build slower.
 
-After the first build, the resulting `profiles/`, `build/`, and `assets/` directories live in the `fbsr-data` named volume and subsequent boots skip straight to `bot-run`.
+After the first build, the resulting `profiles/`, `build/`, and `assets/` directories live in the `fbsr-data` named volume and subsequent boots skip straight to `bot-run`. They don't need the Factorio install or the memory of the build any more.
+
+## Running without a Factorio install
+
+A server only needs the image and a filled data volume (about 95 MB), not the install (4.2 GB). Build the assets once on another machine as described above, and copy its volume. `docker volume ls` shows its full name, with Docker Compose it starts with the name of the project:
+
+```sh
+# On the machine that built the assets
+docker run --rm -v <project>_fbsr-data:/data:ro alpine tar -C /data -cz config.json profiles build assets > fbsr-data.tar.gz
+
+# On the server, before the first start of the renderer
+docker run --rm -i -v <project>_fbsr-data:/data alpine tar -C /data -xz < fbsr-data.tar.gz
+```
+
+`FACTORIO_INSTALL` can stay set there, a missing or empty folder is fine. If the volume has no assets, or with `FBSR_FORCE_REBUILD=1`, the container stops with a message that it needs the install. For new assets, rebuild them on the other machine and copy the volume again.
 
 ## Knobs (env vars)
 
 | Var | Default | Purpose |
 |---|---|---|
-| `FACTORIO_INSTALL` | _(required on first run)_ | Path to Factorio install (typically `/mnt/factorio`) |
+| `FACTORIO_INSTALL` | _(required to build the assets)_ | Path to Factorio install (typically `/mnt/factorio`) |
 | `FBSR_PROFILE` | `vanilla` | Profile name; must exist or be `vanilla` (auto-created) |
 | `FBSR_WEBAPI_PORT` | `8080` | Web API bind port |
 | `FBSR_BUILD_HEAP` | `5g` | `-Xmx` value for the one-time asset build |
@@ -30,7 +44,7 @@ After the first build, the resulting `profiles/`, `build/`, and `assets/` direct
 ## Layout
 
 - `Dockerfile` — multi-stage build, pins three upstream repos via `ARG`s (see `FBSR_REF`, `FDW_REF`, `DCBA_REF`).
-- `entrypoint.sh` — writes `config.json` on first boot, runs `profile-default-vanilla` + `build`, then `bot-run`.
+- `entrypoint.sh` — writes `config.json` on first boot, runs `profile-default-vanilla` + `build`, then `bot-run`. The path of the install is only in `config.json` during the build, because `bot-run` exits if it's there and the install isn't.
 - `patches/` — changes that aren't merged upstream. For Factorio 2.1: `0001` is [PR #169](https://github.com/demodude4u/Factorio-FBSR/pull/169) (the recycler moved to its own mod), `0002` is [PR #172](https://github.com/demodude4u/Factorio-FBSR/pull/172) (built-in mods depend on each other). `0003` makes the Web API read the `max_width` and `max_height` that the renderer already supports, and adds `supersample`. `0004` loads a sprite atlas when a blueprint needs it, instead of all of them at the start (64 MB each). Drop a patch once `FBSR_REF` contains it.
 - `smoke-test.sh` — renders a small blueprint and checks that a PNG of the requested size comes back.
 
