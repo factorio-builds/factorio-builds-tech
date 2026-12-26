@@ -1,8 +1,11 @@
 using FactorioTech.Core.Domain;
+using FactorioTech.Core.Services;
 using FactorioTech.Tests.Helpers;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using SixLabors.ImageSharp;
+using System.IO.Compression;
 using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -137,6 +140,47 @@ public class BuildEndpointsTests
         var cover = await client.GetByteArrayAsync(build.Link("cover"));
         TestImage.IsAllMarked(cover).Should().BeTrue();
         Image.Load(cover).Size().Should().Be(new Size(800, 533));
+    }
+
+    [Fact]
+    public async Task CreateBuild_ShouldKeepOnlyTheFirstFrame_OfAnAnimatedCover()
+    {
+        var (client, _) = await api.CreateUser();
+        var form = BuildForm(await client.CreatePayload(), cover: TestImage.AnimatedGif(1200, 600, frames: 5));
+
+        var build = await client.PostAsync("/builds", form).ShouldReturn(HttpStatusCode.Created);
+
+        var cover = Image.Load(await client.GetByteArrayAsync(build.Link("cover")));
+        cover.Frames.Count.Should().Be(1);
+        cover.Size().Should().Be(new Size(800, 400));
+    }
+
+    [Fact]
+    public async Task CreateBuild_ShouldRejectACover_WithTooManyPixels()
+    {
+        var (client, _) = await api.CreateUser();
+        var form = BuildForm(await client.CreatePayload(), cover: TestImage.Png(8001, 8000));
+
+        var response = await client.PostAsync("/builds", form);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await response.Content.ReadAsStringAsync()).Should().Contain("too large");
+    }
+
+    [Fact]
+    public async Task SaveCroppedCover_ShouldAcceptADownload_ThatCanBeReadOnlyOnce()
+    {
+        var compressed = new MemoryStream();
+        await using (var zlib = new ZLibStream(compressed, CompressionLevel.Fastest, leaveOpen: true))
+            await zlib.WriteAsync(TestImage.Png(1200, 600));
+        compressed.Position = 0;
+        await using var download = new ZLibStream(compressed, CompressionMode.Decompress);
+        using var scope = api.Services.CreateScope();
+
+        await using var cover = await scope.ServiceProvider.GetRequiredService<ImageService>().SaveCroppedCover(download);
+
+        cover.Meta.Width.Should().Be(800);
+        cover.Meta.Height.Should().Be(400);
     }
 
     [Fact]

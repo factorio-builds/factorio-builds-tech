@@ -22,6 +22,20 @@ public static class TestImage
         return stream.ToArray();
     }
 
+    public static byte[] AnimatedGif(int width, int height, int frames)
+    {
+        using var image = new Image<Rgba32>(width, height);
+        for (var i = 1; i < frames; i++)
+        {
+            using var frame = new Image<Rgba32>(width, height, new Rgba32((byte)i, 0, 0));
+            image.Frames.AddFrame(frame.Frames.RootFrame);
+        }
+
+        using var stream = new MemoryStream();
+        image.SaveAsGif(stream);
+        return stream.ToArray();
+    }
+
     /// <summary>
     ///     Whether the image shows the marked area up to its corners, and nothing else.
     /// </summary>
