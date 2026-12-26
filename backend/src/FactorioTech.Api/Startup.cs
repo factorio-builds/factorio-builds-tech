@@ -20,6 +20,7 @@ using NodaTime;
 using NodaTime.Serialization.SystemTextJson;
 using SixLabors.ImageSharp.Web.DependencyInjection;
 using SixLabors.ImageSharp.Web.Providers;
+using System.Net.Mime;
 using System.Reflection;
 using System.Text.Json.Serialization;
 
@@ -43,6 +44,15 @@ public class Startup
 
         Hellang.Middleware.ProblemDetails.ProblemDetailsExtensions.AddProblemDetails(services);
         services.AddHttpClient();
+
+        // The size of a compressed response can reveal a secret in it (BREACH) if an attacker's page can send
+        // the request with the visitor's credentials. Ours are sent in a header, not in a cookie.
+        services.AddResponseCompression(options =>
+        {
+            options.EnableForHttps = true;
+            options.MimeTypes = new[] { MediaTypeNames.Application.Json, "application/problem+json" };
+        });
+
         services.AddControllers().AddJsonOptions(options =>
         {
             options.JsonSerializerOptions.ConfigureForNodaTime(DateTimeZoneProviders.Tzdb);
@@ -220,6 +230,7 @@ public class Startup
         }
 
         app.UseHttpsRedirection();
+        app.UseResponseCompression();
         app.UseProblemDetails();
         app.UseRouting();
         app.UseCors();
