@@ -170,6 +170,7 @@ public partial class BuildService
 
         var results = await query
             .Skip(Math.Max(page.Current - 1, 0) * page.Size).Take(page.Size + 1)
+            .Select(Build.ListItem)
             .ToListAsync();
 
         var blueprints = results.GetRange(0, Math.Min(results.Count, page.Size));
