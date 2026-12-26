@@ -1,0 +1,15 @@
+name: Keep Docker's images in memory
+description: >
+  Unpacking images is limited by the disk of the runner. Starting the services of
+  the e2e tests takes 7 s with this and 19 s without. Removes the images that the
+  runner comes with, so use it before any other Docker command.
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        sudo systemctl stop docker.socket docker containerd
+        # the most that a job used was 3.5 GB, and the memory is only taken when it's used
+        sudo mount -t tmpfs -o size=10g tmpfs /var/lib/containerd
+        sudo systemctl start containerd docker
