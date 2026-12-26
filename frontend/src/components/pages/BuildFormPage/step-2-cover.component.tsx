@@ -14,6 +14,7 @@ import * as S from "./build-form-page.styles"
 interface IStep2CoverProps {
   formikProps: FormikProps<IFormValues>
   payloadData: IFullPayload
+  onReadingCover: (isReading: boolean) => void
 }
 
 const Step2Cover: React.FC<IStep2CoverProps> = (props) => {
@@ -63,6 +64,7 @@ const Step2Cover: React.FC<IStep2CoverProps> = (props) => {
               imageFile={props.formikProps.values.cover.file || null}
               imageUrl={props.formikProps.values.cover.url || null}
               onChange={onChangeImage}
+              onReading={props.onReadingCover}
             />
             {props.formikProps.touched.cover?.file &&
               props.formikProps.errors.cover?.file && (
