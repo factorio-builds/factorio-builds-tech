@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { act, fireEvent, screen } from "@testing-library/react"
+import { act, fireEvent, screen, waitFor } from "@testing-library/react"
 import { renderWithProviders } from "../../../test/renderWithProviders"
 import { stubImage } from "../../../test/stubImage"
 import BuildImage from "../BuildImage"
@@ -139,6 +139,31 @@ describe("ImageUpload", () => {
       width: 100,
       height: 200,
     })
+  })
+
+  it("reports a smaller copy of a large image", async () => {
+    stubImage({ width: 3840, height: 2160 })
+    const drawImage = vi.fn()
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+      drawImage,
+    } as never)
+    vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation(
+      (callback, type) => callback(new Blob(["px"], { type }))
+    )
+    const onChange = vi.fn()
+    const { user, container } = await renderWithProviders(
+      <ImageUpload {...props} onChange={onChange} />
+    )
+
+    await user.upload(
+      container.querySelector<HTMLInputElement>("input[type=file]")!,
+      file
+    )
+
+    await waitFor(() => expect(onChange).toHaveBeenCalledOnce())
+    const { file: sent } = onChange.mock.calls[0][0]
+    expect(sent).toMatchObject({ name: "cover.jpg", type: "image/jpeg" })
+    expect(drawImage).toHaveBeenCalledWith(expect.anything(), 0, 0, 1600, 900)
   })
 
   it("suggests rotating a wide image", async () => {
