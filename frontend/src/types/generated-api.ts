@@ -729,10 +729,7 @@ export interface components {
       _links: components["schemas"]["BuildsLinks"]
       /** The number of results on the current page. */
       current_count: number
-      /**
-       * The total count of matching results.
-       * TODO: currently this is the absolute total number of builds without any filtering applied.
-       */
+      /** The total count of matching results, on all pages. */
       total_count: number
       /** The paged, filtered and ordered list of matching builds. */
       builds: components["schemas"]["ThinBuildModel"][]
