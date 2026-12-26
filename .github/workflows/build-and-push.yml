@@ -12,6 +12,11 @@ on:
   pull_request:
     branches:
       - main
+  # Every night on main, so that the end-to-end tests also catch what breaks
+  # without a change here, like a new version of an image that isn't pinned.
+  schedule:
+    - cron: "23 7 * * *"
+  workflow_dispatch:
 
 env:
   version: "1.0.0-ci${{ github.run_id }}"
