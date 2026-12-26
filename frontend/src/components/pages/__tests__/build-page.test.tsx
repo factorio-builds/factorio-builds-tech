@@ -269,6 +269,19 @@ describe("BuildPage", () => {
     expect(renders()).toHaveLength(1)
   })
 
+  it("stops waiting when the render of a blueprint fails", async () => {
+    stubImage({ outcome: "error" })
+    const payload = bookPayload([blueprintPayload({ hash: "1" })])
+    servePayload(payload)
+    const { user } = await renderWithProviders(
+      <Page build={fullBuild(payload)} />
+    )
+
+    await user.click(await screen.findByRole("button", { name: "expand" }))
+
+    expect(await screen.findByText("No image")).toBeInTheDocument()
+  })
+
   it("says when the content of a book cannot be loaded", async () => {
     const payload = bookPayload([])
     server.use(

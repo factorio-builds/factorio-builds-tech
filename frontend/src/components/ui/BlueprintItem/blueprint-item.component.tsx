@@ -54,7 +54,7 @@ function BlueprintItem(props: IBlueprintItemProps): JSX.Element {
   // Unlike `expanded`, stays true after collapsing, to keep the loaded image.
   const [wasExpanded, setWasExpanded] = useState(false)
   const [zoomedImage, toggleZoomedImage] = useToggle(false)
-  const { loaded: imageIsLoaded } = useImage(
+  const { loaded: imageIsLoaded, error: imageFailed } = useImage(
     wasExpanded ? props.image?.href : undefined
   )
   const { pressProps } = usePress({
@@ -114,7 +114,7 @@ function BlueprintItem(props: IBlueprintItemProps): JSX.Element {
           />
         ) : (
           <S.SpinnerWrapper>
-            <Spinner />
+            {imageFailed ? "No image" : <Spinner />}
           </S.SpinnerWrapper>
         )}
       </S.ImageWrapper>
