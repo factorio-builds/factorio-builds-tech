@@ -5,6 +5,7 @@ import {
   createRouter,
 } from "@tanstack/react-router"
 import { act, render, screen } from "@testing-library/react"
+import { useLayoutEffect } from "react"
 import { Provider as ReduxProvider } from "react-redux"
 import { renderToString } from "react-dom/server"
 import BuildCardList from ".."
@@ -118,6 +119,27 @@ describe("<BuildCardList />", () => {
     render(app())
 
     expect(screen.getAllByRole("link")).toHaveLength(30)
+  })
+
+  it("starts with all cards when the visitor comes back", () => {
+    stubWidth(3 * 316)
+    render(app()).unmount()
+    const seen: number[] = []
+    const Probe = () => {
+      useLayoutEffect(() => {
+        seen.push(document.querySelectorAll("[data-slug]").length)
+      }, [])
+      return null
+    }
+
+    render(
+      <>
+        {app()}
+        <Probe />
+      </>
+    )
+
+    expect(seen).toEqual([30])
   })
 
   it("serves an empty list", () => {

@@ -1,5 +1,5 @@
 import * as React from "react"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import isEqual from "lodash/isEqual"
 import {
   distributeToAnyColumnCount,
@@ -38,6 +38,18 @@ const getColCount = (width: number) =>
         1
       )
 
+// the last measured width, for when the visitor comes back to the list
+let lastWidth: number | null = null
+
+const noUpdates = () => () => {}
+// true on the server, and while React takes over the server's HTML
+const useIsHydrating = () =>
+  useSyncExternalStore(
+    noUpdates,
+    () => false,
+    () => true
+  )
+
 const BuildCardList: React.FC<IBuildCardListProps> = ({
   items,
   count,
@@ -46,8 +58,11 @@ const BuildCardList: React.FC<IBuildCardListProps> = ({
   maxPrerenderedCols = S.MAX_PRERENDERED_COLS,
 }) => {
   const ref = useRef<HTMLDivElement>(null)
-  // null until measured: on the server, and until the first effect
-  const [width, setWidth] = useState<number | null>(null)
+  const isHydrating = useIsHydrating()
+  // null until measured: on the server, and until the first effect. When the
+  // visitor comes back, all cards have to be there from the start, or the page
+  // is too short to restore the scroll position
+  const [width, setWidth] = useState(isHydrating ? null : lastWidth)
   const [height, setHeight] = useState(0)
   const [tabOrder, setTabOrder] = useState<string[]>([])
 
@@ -56,6 +71,8 @@ const BuildCardList: React.FC<IBuildCardListProps> = ({
   useEffect(() => {
     const element = ref.current as HTMLDivElement
     const update = (rect: DOMRectReadOnly) => {
+      // 0 when the list is in the layout that isn't shown
+      if (rect.width > 0) lastWidth = rect.width
       setWidth(rect.width)
       setHeight(rect.height)
     }
