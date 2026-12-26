@@ -56,7 +56,9 @@ public partial class FbsrClient
             Content = new StringContent(body, Encoding.UTF8, "application/json"),
         };
         // the image can be several megabytes, so it isn't buffered
-        var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(appConfig.FbsrTimeout);
+        var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
 
         if (!response.IsSuccessStatusCode)
         {

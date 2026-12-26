@@ -1,5 +1,6 @@
 using FactorioTech.Core;
 using FactorioTech.Core.Services;
+using FactorioTech.Tests.Helpers;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -40,8 +41,12 @@ public class FbsrClientTests
         }
     }
 
-    private static FbsrClient CreateClient(HttpMessageHandler handler) =>
-        new(Options.Create(new AppConfig { FbsrWrapperUri = new Uri("http://fbsr:8080") }),
+    private static FbsrClient CreateClient(HttpMessageHandler handler, TimeSpan? timeout = null) =>
+        new(Options.Create(new AppConfig
+            {
+                FbsrWrapperUri = new Uri("http://fbsr:8080"),
+                FbsrTimeout = timeout ?? TimeSpan.FromSeconds(20),
+            }),
             new HttpClient(handler), new NullLogger<FbsrClient>());
 
     [Fact]
@@ -65,6 +70,17 @@ public class FbsrClientTests
         body.GetProperty("max_width").GetInt32().Should().Be(AppConfig.Rendering.MaxWidth);
         body.GetProperty("max_height").GetInt32().Should().Be(AppConfig.Rendering.MaxHeight);
         body.GetProperty("supersample").GetInt32().Should().Be(2);
+    }
+
+    [Fact]
+    [Trait("Type", "Fast")]
+    public async Task GivesUpWhenTheRendererHangs()
+    {
+        var hanging = new FakeHttpMessageHandler { Ready = _ => new TaskCompletionSource().Task };
+        var client = CreateClient(hanging, TimeSpan.FromMilliseconds(100));
+
+        await client.Awaiting(c => c.FetchRendering("0abc")).Should()
+            .ThrowAsync<OperationCanceledException>().WaitAsync(TimeSpan.FromSeconds(10));
     }
 
     [Fact]
