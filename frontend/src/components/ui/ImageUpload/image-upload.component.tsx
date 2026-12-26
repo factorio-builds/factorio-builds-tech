@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useState } from "react"
+import React, { useCallback, useEffect, useRef, useState } from "react"
 import { useDropzone } from "react-dropzone"
 import cx from "classnames"
 import Lamp from "../../../icons/lamp"
 import ThumbsUp from "../../../icons/thumbs-up"
+import { shrinkImage } from "../../../utils/shrink-image"
 import InputWrapper from "../../form/InputWrapper"
 import * as S from "./image-upload.styles"
 
@@ -34,6 +35,7 @@ function toImage(buffer: ArrayBuffer) {
 
 function ImageUpload(props: IImageUploadProps): JSX.Element | null {
   const [imagePreview, setImagePreview] = useState<IImagePreview | null>(null)
+  const pickedFile = useRef<File | null>(null)
 
   useEffect(() => {
     if (props.imageFile) {
@@ -42,6 +44,7 @@ function ImageUpload(props: IImageUploadProps): JSX.Element | null {
   }, [])
 
   const readFile = useCallback((file: File) => {
+    pickedFile.current = file
     const reader = new FileReader()
 
     reader.onabort = () => {
@@ -54,7 +57,11 @@ function ImageUpload(props: IImageUploadProps): JSX.Element | null {
       const image = new Image()
       image.src = toImage(reader.result as ArrayBuffer)
 
-      image.onload = function () {
+      image.onload = async function () {
+        const smallFile = await shrinkImage(file, image)
+        // another image has been picked in the meantime
+        if (pickedFile.current !== file) return
+
         setImagePreview({
           src: image.src,
           width: image.width,
@@ -63,7 +70,7 @@ function ImageUpload(props: IImageUploadProps): JSX.Element | null {
         props.onChange({
           width: image.width,
           height: image.height,
-          file,
+          file: smallFile,
         })
       }
     }
