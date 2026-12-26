@@ -186,6 +186,17 @@ describe("BuildList", () => {
     expect(titles()).toEqual(["Bravo", "Alpha"])
   })
 
+  it("opens a build without loading the site again", async () => {
+    const { user, currentUrl } = await renderWithProviders(
+      <BuildList items={[thinBuild({ slug: "a", title: "Alpha" })]} />,
+      options
+    )
+
+    await user.click(screen.getByRole("link", { name: "Alpha" }))
+
+    await waitFor(() => expect(currentUrl()).toBe("/alice/a"))
+  })
+
   it("says so when the user has no builds", async () => {
     await renderWithProviders(<BuildList items={[]} />, options)
 
