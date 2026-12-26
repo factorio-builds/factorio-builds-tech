@@ -61,9 +61,12 @@ RUN apt-get update \
 #             finds the WebP plugin if it's first used by the main thread.
 # /data     — runtime working directory: config.json, profiles/, build/, assets/
 #             Mount a named volume here so first-run asset build is reused.
+# JAVA_TOOL_OPTIONS — an idle renderer gives its memory back. SoftRefLRUPolicy
+#             drops the sprite atlases 10 to 15 minutes after their last use, and
+#             G1PeriodicGCInterval lets that happen when nothing is rendered.
 ENV FBSR_HOME=/fbsr \
     FBSR_DATA=/data \
-    JAVA_TOOL_OPTIONS="-Xmx4g"
+    JAVA_TOOL_OPTIONS="-Xmx4g -XX:+UseG1GC -XX:SoftRefLRUPolicyMSPerMB=200 -XX:G1PeriodicGCInterval=60000"
 
 COPY --from=build /fbsr ${FBSR_HOME}
 
