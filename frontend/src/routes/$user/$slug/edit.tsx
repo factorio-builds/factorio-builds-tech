@@ -8,7 +8,9 @@ export const Route = createFileRoute("/$user/$slug/edit")({
   loader: async ({ params }) => {
     const { user, slug } = params
     try {
-      const res = await http.get<IFullBuild>(`/builds/${user}/${slug}`)
+      const res = await http.get<IFullBuild>(`/builds/${user}/${slug}`, {
+        params: { include_encoded: false },
+      })
       if (!res.data) throw new Error("Build not found")
       // The form loads the blueprint itself, so keep it out of the HTML.
       const { payload: _payload, ...latest_version } = res.data.latest_version

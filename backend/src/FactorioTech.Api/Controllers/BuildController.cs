@@ -91,6 +91,7 @@ public partial class BuildController : ControllerBase
     /// </summary>
     /// <param name="owner" example="factorio_fritz">The username of the desired build's owner</param>
     /// <param name="slug" example="my-awesome-build">The slug of the desired build</param>
+    /// <param name="includeEncoded">Specify whether to include the encoded blueprint string, which can be several megabytes. It is also available from the payload's `raw` link</param>
     /// <response code="200" type="application/json">The details of the requested build</response>
     /// <response code="400" type="application/json">The request is malformed or invalid</response>
     /// <response code="404" type="application/json">The requested build does not exist</response>
@@ -101,14 +102,15 @@ public partial class BuildController : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetDetails(
         [Required] string owner,
-        [Required] string slug)
+        [Required] string slug,
+        [FromQuery(Name = "include_encoded")] bool includeEncoded = true)
     {
         var (build, currentUserIsFollower) = await buildService.GetDetails(owner, slug, User);
         if (build?.LatestVersion?.Payload == null)
             return NotFound();
 
         var payload = await payloadGraphService.GetGraph(build.LatestVersion.Payload);
-        return Ok(build.ToFullViewModel(Url, payload, currentUserIsFollower));
+        return Ok(build.ToFullViewModel(Url, payload, currentUserIsFollower, includeEncoded));
     }
 
     /// <summary>

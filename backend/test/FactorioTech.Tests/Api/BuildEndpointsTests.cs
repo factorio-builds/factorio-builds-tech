@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using SixLabors.ImageSharp;
 using System.Net;
 using System.Text;
+using System.Text.RegularExpressions;
 using Xunit;
 using static FactorioTech.Tests.Api.ApiClientExtensions;
 
@@ -46,6 +47,24 @@ public class BuildEndpointsTests
         // the 1200x600 upload is resized to fit 800x800
         var cover = Image.Load(await api.CreateClient().GetByteArrayAsync(build.Link("cover")));
         cover.Size().Should().Be(new Size(800, 400));
+    }
+
+    [Fact]
+    public async Task Build_ShouldOnlyLackTheEncodedString_WhenItIsNotIncluded()
+    {
+        var (client, user) = await api.CreateUser();
+        var encoded = await UniqueBlueprint.Encode("Balancer");
+        var hash = await client.CreatePayload(encoded);
+        (await client.PostAsync("/builds", BuildForm(hash, "balancer", "Balancer 4x4")))
+            .StatusCode.Should().Be(HttpStatusCode.Created);
+
+        var url = $"/builds/{user.UserName}/balancer";
+        var full = await api.CreateClient().GetStringAsync(url);
+        var without = await api.CreateClient().GetStringAsync($"{url}?include_encoded=false");
+
+        full.Should().Contain("\"encoded\":");
+        without.Should().NotContain("\"encoded\":");
+        without.Should().Be(Regex.Replace(full, "\"encoded\":\"[^\"]*\",?", ""));
     }
 
     [Theory]
