@@ -177,23 +177,23 @@ public partial class BuildController : ControllerBase
     /// </summary>
     /// <param name="owner" example="factorio_fritz">The username of the desired build's owner</param>
     /// <param name="slug" example="my-awesome-build">The slug of the desired build</param>
-    /// <response code="204" type="application/json">The build was added to the user's favorites</response>
+    /// <response code="200" type="application/json">The build was added to the user's favorites</response>
     /// <response code="400" type="application/json">The request is malformed or invalid</response>
     /// <response code="404" type="application/json">The requested build does not exist</response>
     [Authorize]
     [HttpPut("{owner}/{slug}/followers")]
     [Produces(MediaTypeNames.Application.Json)]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(FollowerCountModel), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> AddFavorite(
         [Required] string owner,
         [Required] string slug)
     {
-        var mutated = await followerService.Follow(owner, slug, User);
-        if (mutated == null)
+        var count = await followerService.Follow(owner, slug, User);
+        if (count == null)
             return NotFound();
 
-        return NoContent();
+        return Ok(new FollowerCountModel { Count = count.Value });
     }
 
     /// <summary>
@@ -201,23 +201,23 @@ public partial class BuildController : ControllerBase
     /// </summary>
     /// <param name="owner" example="factorio_fritz">The username of the desired build's owner</param>
     /// <param name="slug" example="my-awesome-build">The slug of the desired build</param>
-    /// <response code="204" type="application/json">The build was removed from the user's favorites</response>
+    /// <response code="200" type="application/json">The build was removed from the user's favorites</response>
     /// <response code="400" type="application/json">The request is malformed or invalid</response>
     /// <response code="404" type="application/json">The requested build does not exist</response>
     [Authorize]
     [HttpDelete("{owner}/{slug}/followers")]
     [Produces(MediaTypeNames.Application.Json)]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(FollowerCountModel), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> RemoveFavorite(
         [Required] string owner,
         [Required] string slug)
     {
-        var mutated = await followerService.Unfollow(owner, slug, User);
-        if (mutated == null)
+        var count = await followerService.Unfollow(owner, slug, User);
+        if (count == null)
             return NotFound();
 
-        return NoContent();
+        return Ok(new FollowerCountModel { Count = count.Value });
     }
 
     /// <summary>

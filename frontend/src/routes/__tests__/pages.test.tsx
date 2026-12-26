@@ -96,6 +96,49 @@ describe("pages", () => {
     ).toBeInTheDocument()
   })
 
+  it("/$user/$slug keeps the favorite when the user comes back", async () => {
+    let followers = 3
+    let reload = Promise.resolve()
+    server.use(
+      http.get("*/api/auth/me", () =>
+        HttpResponse.json({
+          user: { sub: "1", username: "alice" },
+          accessToken: "access",
+        })
+      ),
+      http.get(api("/builds/alice/solar-field"), async () => {
+        await reload
+        const { href } = build._links.followers
+        const _links = { ...build._links, followers: { href, count: followers } }
+        return HttpResponse.json({ ...build, _links })
+      }),
+      http.put(build._links.followers.href, () =>
+        HttpResponse.json({ count: ++followers })
+      )
+    )
+    servePayload(payload)
+    const router = await open("/alice/solar-field")
+    await screen.findByText("Add a build")
+    await userEvent.click(screen.getByRole("button", { name: "Favorite 3" }))
+    await screen.findByRole("button", { name: "Unfavorite 4" })
+
+    void router.navigate({ to: "/about" })
+    await screen.findByRole("heading", { name: "About" })
+    followers = 9
+    let finishReload!: () => void
+    reload = new Promise((resolve) => (finishReload = resolve))
+    router.history.back()
+
+    // the page is shown before the build is loaded again
+    expect(
+      await screen.findByRole("button", { name: "Unfavorite 4" })
+    ).toBeInTheDocument()
+    finishReload()
+    expect(
+      await screen.findByRole("button", { name: "Unfavorite 9" })
+    ).toBeInTheDocument()
+  })
+
   it("/$user/$slug/edit shows the form", async () => {
     serveBuild()
 

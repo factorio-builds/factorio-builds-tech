@@ -377,8 +377,11 @@ public class BuildEndpointsTests
         var (fan, fanUser) = await api.CreateUser();
         var url = $"/builds/{user.UserName}/my-build/followers";
 
-        await fan.PutAsync(url, null).ShouldReturn(HttpStatusCode.NoContent);
-        await fan.PutAsync(url, null).ShouldReturn(HttpStatusCode.NoContent);
+        var added = await fan.PutAsync(url, null).ShouldReturn(HttpStatusCode.OK);
+        var repeated = await fan.PutAsync(url, null).ShouldReturn(HttpStatusCode.OK);
+
+        added.GetProperty("count").GetInt32().Should().Be(1);
+        repeated.GetProperty("count").GetInt32().Should().Be(1);
 
         var followers = await fan.GetAsync(url).ShouldReturn(HttpStatusCode.OK);
         followers.GetProperty("count").GetInt32().Should().Be(1);
@@ -392,11 +395,14 @@ public class BuildEndpointsTests
         await owner.CreateBuild();
         var (fan, _) = await api.CreateUser();
         var url = $"/builds/{user.UserName}/my-build/followers";
-        await owner.PutAsync(url, null).ShouldReturn(HttpStatusCode.NoContent);
-        await fan.PutAsync(url, null).ShouldReturn(HttpStatusCode.NoContent);
+        await owner.PutAsync(url, null).ShouldReturn(HttpStatusCode.OK);
+        await fan.PutAsync(url, null).ShouldReturn(HttpStatusCode.OK);
 
-        await fan.DeleteAsync(url).ShouldReturn(HttpStatusCode.NoContent);
-        await fan.DeleteAsync(url).ShouldReturn(HttpStatusCode.NoContent);
+        var removed = await fan.DeleteAsync(url).ShouldReturn(HttpStatusCode.OK);
+        var repeated = await fan.DeleteAsync(url).ShouldReturn(HttpStatusCode.OK);
+
+        removed.GetProperty("count").GetInt32().Should().Be(1);
+        repeated.GetProperty("count").GetInt32().Should().Be(1);
 
         var followers = await fan.GetAsync(url).ShouldReturn(HttpStatusCode.OK);
         followers.GetProperty("count").GetInt32().Should().Be(1);
@@ -411,7 +417,7 @@ public class BuildEndpointsTests
         var url = $"/builds/{user.UserName}/my-build";
 
         var before = await client.GetAsync(url).ShouldReturn(HttpStatusCode.OK);
-        await client.PutAsync($"{url}/followers", null).ShouldReturn(HttpStatusCode.NoContent);
+        await client.PutAsync($"{url}/followers", null).ShouldReturn(HttpStatusCode.OK);
         var after = await client.GetAsync(url).ShouldReturn(HttpStatusCode.OK);
 
         before.LinkNames().Should().Contain("add_favorite").And.NotContain("remove_favorite");
@@ -441,7 +447,7 @@ public class BuildEndpointsTests
 
         await owner.PostAsync($"{url}/versions", VersionForm(await owner.CreatePayload(), await LatestVersionId(user)))
             .ShouldReturn(HttpStatusCode.Created);
-        await owner.PutAsync($"{url}/followers", null).ShouldReturn(HttpStatusCode.NoContent);
+        await owner.PutAsync($"{url}/followers", null).ShouldReturn(HttpStatusCode.OK);
 
         await admin.DeleteAsync(url).ShouldReturn(HttpStatusCode.NoContent);
 
@@ -505,7 +511,7 @@ public class BuildEndpointsTests
         var (client, user) = await api.CreateUser();
         await client.CreateBuild();
         var url = $"/builds/{user.UserName}/my-build";
-        await client.PutAsync($"{url}/followers", null).ShouldReturn(HttpStatusCode.NoContent);
+        await client.PutAsync($"{url}/followers", null).ShouldReturn(HttpStatusCode.OK);
 
         var build = await client.GetAsync(url).ShouldReturn(HttpStatusCode.OK);
 
@@ -520,11 +526,11 @@ public class BuildEndpointsTests
         await client.CreateBuild();
         var (fan, _) = await api.CreateUser();
         var url = $"/builds/{user.UserName}/my-build";
-        await client.PutAsync($"{url}/followers", null).ShouldReturn(HttpStatusCode.NoContent);
-        await client.PutAsync($"{url}/followers", null).ShouldReturn(HttpStatusCode.NoContent);
-        await fan.PutAsync($"{url}/followers", null).ShouldReturn(HttpStatusCode.NoContent);
-        await fan.DeleteAsync($"{url}/followers").ShouldReturn(HttpStatusCode.NoContent);
-        await fan.DeleteAsync($"{url}/followers").ShouldReturn(HttpStatusCode.NoContent);
+        await client.PutAsync($"{url}/followers", null).ShouldReturn(HttpStatusCode.OK);
+        await client.PutAsync($"{url}/followers", null).ShouldReturn(HttpStatusCode.OK);
+        await fan.PutAsync($"{url}/followers", null).ShouldReturn(HttpStatusCode.OK);
+        await fan.DeleteAsync($"{url}/followers").ShouldReturn(HttpStatusCode.OK);
+        await fan.DeleteAsync($"{url}/followers").ShouldReturn(HttpStatusCode.OK);
 
         var build = await client.GetAsync(url).ShouldReturn(HttpStatusCode.OK);
 
@@ -537,7 +543,7 @@ public class BuildEndpointsTests
         var (client, user) = await api.CreateUser();
         await client.CreateBuild("popular");
         await client.CreateBuild("unknown");
-        await client.PutAsync($"/builds/{user.UserName}/popular/followers", null).ShouldReturn(HttpStatusCode.NoContent);
+        await client.PutAsync($"/builds/{user.UserName}/popular/followers", null).ShouldReturn(HttpStatusCode.OK);
         var url = $"/users/{user.UserName}/builds?sort_field=favorites";
 
         var descending = await Slugs(client, $"{url}&sort_direction=desc");
