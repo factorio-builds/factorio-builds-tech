@@ -18,6 +18,8 @@ interface IImageUploadProps {
   imageFile: File | null
   imageUrl: string | null
   onChange: (image: IImageUpload) => void
+  // a picked image takes a moment to be read and shrunk before `onChange`
+  onReading?: (isReading: boolean) => void
 }
 
 interface IImagePreview {
@@ -45,17 +47,19 @@ function ImageUpload(props: IImageUploadProps): JSX.Element | null {
 
   const readFile = useCallback((file: File) => {
     pickedFile.current = file
+    props.onReading?.(true)
+    const stopReading = () => {
+      if (pickedFile.current === file) props.onReading?.(false)
+    }
+
     const reader = new FileReader()
 
-    reader.onabort = () => {
-      // TODO: handle abort
-    }
-    reader.onerror = () => {
-      // TODO: handle error
-    }
+    reader.onabort = stopReading
+    reader.onerror = stopReading
     reader.onload = () => {
       const image = new Image()
       image.src = toImage(reader.result as ArrayBuffer)
+      image.onerror = stopReading
 
       image.onload = async function () {
         const smallFile = await shrinkImage(file, image)
@@ -72,6 +76,7 @@ function ImageUpload(props: IImageUploadProps): JSX.Element | null {
           height: image.height,
           file: smallFile,
         })
+        stopReading()
       }
     }
     reader.readAsArrayBuffer(file)
@@ -80,7 +85,7 @@ function ImageUpload(props: IImageUploadProps): JSX.Element | null {
   const onDrop = useCallback((acceptedFiles: File[]) => {
     const [file] = acceptedFiles
 
-    readFile(file)
+    if (file) readFile(file)
   }, [])
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({

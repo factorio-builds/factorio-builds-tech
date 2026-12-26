@@ -22,11 +22,14 @@ export interface IStep2Props {
 
 const Step2: React.FC<IStep2Props> = (props) => {
   const [page, setPage] = useState<TPage>("data")
-  const { canSave, waitingForRender, renderFailed } = useCanSave(
-    props.payloadData,
-    props.submitStatus,
-    props.formikProps
-  )
+  const [isReadingCover, setIsReadingCover] = useState(false)
+  const { canSave, waitingForRender, renderFailed, waitingForCover } =
+    useCanSave(
+      props.payloadData,
+      props.submitStatus,
+      props.formikProps,
+      isReadingCover
+    )
 
   const validateFields = <T extends keyof IFormValues>(
     fields: T[]
@@ -69,6 +72,7 @@ const Step2: React.FC<IStep2Props> = (props) => {
           <Step2Cover
             formikProps={props.formikProps}
             payloadData={props.payloadData}
+            onReadingCover={setIsReadingCover}
           />
         )}
 
@@ -77,6 +81,14 @@ const Step2: React.FC<IStep2Props> = (props) => {
             {renderFailed
               ? "The blueprint image couldn't be rendered. Pick a custom cover image instead."
               : "Blueprint image is still rendering, please be patient."}
+          </S.WaitingForRender>
+        )}
+
+        {waitingForCover && (
+          <S.WaitingForRender>
+            {isReadingCover
+              ? "The cover image is being prepared."
+              : "Pick a cover image, or use a rendered image."}
           </S.WaitingForRender>
         )}
 

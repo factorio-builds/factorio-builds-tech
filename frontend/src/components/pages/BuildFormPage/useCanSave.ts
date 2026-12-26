@@ -9,11 +9,13 @@ const { publicRuntimeConfig } = getConfig()
 function useCanSave(
   payloadData: IStep2Props["payloadData"],
   submitStatus: IStep2Props["submitStatus"],
-  formikProps: IStep2Props["formikProps"]
+  formikProps: IStep2Props["formikProps"],
+  isReadingCover: boolean
 ): {
   canSave: boolean
   waitingForRender: boolean
   renderFailed: boolean
+  waitingForCover: boolean
 } {
   const selectedImageHref = useMemo(() => {
     if (payloadData.type === "blueprint") {
@@ -30,7 +32,15 @@ function useCanSave(
     formikProps.values.cover.url,
     formikProps.values.cover.hash,
   ])
-  const { loaded: renderIsReady, error: renderFailed } = useImage(selectedImageHref || undefined)
+  const { loaded: renderIsReady, error: renderFailed } = useImage(
+    selectedImageHref || undefined
+  )
+
+  const { __operation, cover } = formikProps.values
+  // an edited build keeps its cover when no other image is picked
+  const waitingForCover =
+    cover.type === "file" &&
+    (isReadingCover || (__operation === "CREATE" && !cover.file))
 
   const { canSave, waitingForRender } = useMemo(() => {
     const waitingForRender =
@@ -38,17 +48,21 @@ function useCanSave(
 
     return {
       canSave:
-        !waitingForRender && !submitStatus.loading && formikProps.isValid,
+        !waitingForRender &&
+        !waitingForCover &&
+        !submitStatus.loading &&
+        formikProps.isValid,
       waitingForRender,
     }
   }, [
     renderIsReady,
+    waitingForCover,
     submitStatus.loading,
     formikProps.isValid,
     formikProps.values.cover.type,
   ])
 
-  return { canSave, waitingForRender, renderFailed }
+  return { canSave, waitingForRender, renderFailed, waitingForCover }
 }
 
 export default useCanSave

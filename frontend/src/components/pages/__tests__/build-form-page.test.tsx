@@ -64,6 +64,11 @@ async function paste(encoded: string) {
   return page
 }
 
+const fileInput = (container: HTMLElement) =>
+  container.querySelector<HTMLInputElement>("input[type=file]")!
+
+const png = (name: string) => new File(["pixels"], name, { type: "image/png" })
+
 const button = (name: string | RegExp) => screen.getByRole("button", { name })
 
 async function openForm(encoded = single, payload?: IFullPayload) {
@@ -163,7 +168,10 @@ describe("pasting a blueprint string", () => {
   it("describes a book", async () => {
     await paste(
       encode({
-        blueprint_book: book([blueprint(["pipe", "pipe"]), blueprint(["pipe"])]),
+        blueprint_book: book([
+          blueprint(["pipe", "pipe"]),
+          blueprint(["pipe"]),
+        ]),
       })
     )
 
@@ -368,9 +376,7 @@ describe("creating a build", () => {
     expect(forms[0]).toMatchObject({ "cover[hash]": "first" })
     // the row and the check before saving load the same small image
     expect(new Set(instances.map((image) => image.src))).toEqual(
-      new Set([
-        api("/images/renderings/first?width=600&format=jpg&quality=75"),
-      ])
+      new Set([api("/images/renderings/first?width=600&format=jpg&quality=75")])
     )
   })
 
@@ -422,10 +428,7 @@ describe("creating a build", () => {
     await user.click(button(/^2 ?Cover/))
     await user.click(screen.getByLabelText("Upload a custom image"))
 
-    await user.upload(
-      container.querySelector<HTMLInputElement>("input[type=file]")!,
-      new File(["pixels"], "cover.png", { type: "image/png" })
-    )
+    await user.upload(fileInput(container), png("cover.png"))
     expect(await screen.findByText("This looks perfect")).toBeInTheDocument()
     await waitFor(() => expect(button("Save build")).toBeEnabled())
     await user.click(button("Save build"))
@@ -436,9 +439,67 @@ describe("creating a build", () => {
     expect(await file.text()).toBe("pixels")
     expect(forms[0]).not.toHaveProperty("cover[hash]")
   })
+
+  it("can't be saved before the custom cover is ready", async () => {
+    const { user, container } = await openSavableForm()
+    await user.click(button(/^2 ?Cover/))
+
+    await user.click(screen.getByLabelText("Upload a custom image"))
+    expect(await screen.findByText(/^Pick a cover image/)).toBeInTheDocument()
+    expect(button("Save build")).toBeDisabled()
+
+    const { instances } = stubImage({ outcome: "pending" })
+    await user.upload(fileInput(container), png("cover.png"))
+    expect(await screen.findByText(/is being prepared/)).toBeInTheDocument()
+    expect(button("Save build")).toBeDisabled()
+
+    await waitFor(() => expect(instances).toHaveLength(1))
+    act(() => instances[0].settle("load"))
+    await waitFor(() => expect(button("Save build")).toBeEnabled())
+    expect(screen.queryByText(/is being prepared/)).not.toBeInTheDocument()
+  })
+
+  it("asks for another cover when the picked file isn't an image", async () => {
+    const { user, container } = await openSavableForm()
+    await user.click(button(/^2 ?Cover/))
+    await user.click(screen.getByLabelText("Upload a custom image"))
+
+    const { instances } = stubImage({ outcome: "error" })
+    await user.upload(fileInput(container), png("broken.png"))
+
+    await waitFor(() => expect(instances).toHaveLength(1))
+    expect(await screen.findByText(/^Pick a cover image/)).toBeInTheDocument()
+    expect(button("Save build")).toBeDisabled()
+  })
 })
 
 describe("editing a build", () => {
+  it("waits for a new cover before it can be saved", async () => {
+    const payload = blueprintPayload()
+    const build = fullBuild(payload)
+    servePayload(payload)
+    const forms = captureForm("patch", build._links.self.href)
+    const { user, container } = await renderWithProviders(
+      <BuildFormPage type="EDIT" build={build} />,
+      { preloadedState: loggedIn, url: "/alice/solar-field/edit" }
+    )
+    await user.click(await screen.findByRole("button", { name: /^2 ?Cover/ }))
+    await waitFor(() => expect(button("Save build")).toBeEnabled())
+
+    const { instances } = stubImage({ outcome: "pending" })
+    await user.upload(fileInput(container), png("new.png"))
+    expect(await screen.findByText(/is being prepared/)).toBeInTheDocument()
+    expect(button("Save build")).toBeDisabled()
+
+    await waitFor(() => expect(instances).toHaveLength(1))
+    act(() => instances[0].settle("load"))
+    await waitFor(() => expect(button("Save build")).toBeEnabled())
+    await user.click(button("Save build"))
+
+    await waitFor(() => expect(forms).toHaveLength(1))
+    expect((forms[0]["cover.file"] as File).name).toBe("new.png")
+  })
+
   it("saves the changed fields, but not the slug", async () => {
     const payload = blueprintPayload()
     const build = fullBuild(payload)
