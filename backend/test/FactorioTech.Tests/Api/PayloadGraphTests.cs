@@ -73,6 +73,22 @@ public class PayloadGraphTests
         level.GetProperty("children")[0].GetProperty("label").GetString().Should().Be("Tief \u0000 \"unten\" 🚂");
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Graph_ShouldOnlyLackTheEncodedStrings_WhenTheyAreNotIncluded(bool includeChildren)
+    {
+        var (client, _) = await api.CreateUser();
+        var hash = await client.CreatePayload(await EncodeBook());
+        var url = $"/payloads/{hash}?include_children={includeChildren}";
+
+        var complete = await client.GetStringAsync(url);
+        var reduced = await client.GetStringAsync($"{url}&include_encoded=false");
+
+        complete.Should().Contain(@"""encoded"":");
+        reduced.Should().Be(Regex.Replace(complete, @"""encoded"":""[^""]*"",", ""));
+    }
+
     [Fact]
     public async Task CreatedGraph_ShouldOnlyLackTheEncodedStrings_WhenTheyAreNotIncluded()
     {

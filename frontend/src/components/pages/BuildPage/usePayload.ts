@@ -37,7 +37,7 @@ export function payloadQuery(hash: string) {
     queryKey: ["payload", hash] as const,
     queryFn: async ({ signal }: { signal: AbortSignal }) => {
       const res = await http.get<IFullPayload>(`/payloads/${hash}`, {
-        params: { include_children: true },
+        params: { include_children: true, include_encoded: false },
         signal,
       })
       return res.data

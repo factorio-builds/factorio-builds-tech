@@ -73,7 +73,6 @@ function BlueprintItemExplorer(
             description={bp.description}
             image={bp._links?.rendering}
             raw={bp._links?.raw}
-            encoded={bp.encoded}
             entities={bp.entities}
             tiles={bp.tiles}
           />
