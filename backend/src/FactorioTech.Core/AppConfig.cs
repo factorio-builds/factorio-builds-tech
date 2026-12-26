@@ -6,6 +6,9 @@ public class AppConfig
     {
         public const int Width = 800;
         public const int Height = 800;
+
+        // About 250 MB once decoded. The website shrinks photos and screenshots before it uploads them.
+        public const int MaxUploadPixels = 64_000_000;
     }
 
     public static class Rendering

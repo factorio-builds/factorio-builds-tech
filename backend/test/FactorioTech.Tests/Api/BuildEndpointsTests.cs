@@ -140,6 +140,31 @@ public class BuildEndpointsTests
     }
 
     [Fact]
+    public async Task CreateBuild_ShouldKeepOnlyTheFirstFrame_OfAnAnimatedCover()
+    {
+        var (client, _) = await api.CreateUser();
+        var form = BuildForm(await client.CreatePayload(), cover: TestImage.AnimatedGif(1200, 600, frames: 5));
+
+        var build = await client.PostAsync("/builds", form).ShouldReturn(HttpStatusCode.Created);
+
+        var cover = Image.Load(await client.GetByteArrayAsync(build.Link("cover")));
+        cover.Frames.Count.Should().Be(1);
+        cover.Size().Should().Be(new Size(800, 400));
+    }
+
+    [Fact]
+    public async Task CreateBuild_ShouldRejectACover_WithTooManyPixels()
+    {
+        var (client, _) = await api.CreateUser();
+        var form = BuildForm(await client.CreatePayload(), cover: TestImage.Png(8001, 8000));
+
+        var response = await client.PostAsync("/builds", form);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await response.Content.ReadAsStringAsync()).Should().Contain("too large");
+    }
+
+    [Fact]
     public async Task CreateBuild_ShouldUseTheRenderingAsCover()
     {
         api.RendererReturns(TestImage.Png(640, 320));
