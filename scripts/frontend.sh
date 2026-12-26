@@ -14,6 +14,11 @@ cd "$(dirname "$0")/../frontend"
 major=$(cat .nvmrc)
 cache="${XDG_CACHE_HOME:-$HOME/.cache}/factorio-builds-tech"
 
+# macOS and most Linux distributions have only one of the two
+sha256() {
+    if command -v sha256sum > /dev/null; then sha256sum "$@"; else shasum -a 256 "$@"; fi
+}
+
 download_node() {
     local os arch url name tmp
     os=$(uname -s | tr '[:upper:]' '[:lower:]')
@@ -25,11 +30,13 @@ download_node() {
     url="https://nodejs.org/dist/latest-v$major.x"
     mkdir -p "$cache"
     tmp=$(mktemp -d "$cache/download.XXXXXX")
+    # shellcheck disable=SC2064
+    trap "rm -rf '$tmp'" EXIT
     echo "downloading Node $major to $cache" >&2
     curl -fsSL "$url/SHASUMS256.txt" | grep -- "-$os-$arch.tar.gz\$" > "$tmp/checksum"
     name=$(awk '{ print $2 }' "$tmp/checksum")
     curl -fsSL "$url/$name" -o "$tmp/$name"
-    (cd "$tmp" && shasum -a 256 -c checksum >&2)
+    (cd "$tmp" && sha256 -c checksum >&2)
     tar -xzf "$tmp/$name" -C "$tmp"
     # another run may have finished first
     [ -d "$cache/node-$major" ] || mv "$tmp/${name%.tar.gz}" "$cache/node-$major"
@@ -50,7 +57,7 @@ fi
 
 # The lockfile repeats the dependencies of package.json, so a change to its scripts installs nothing.
 deps_key() {
-    { uname -sm; node -v; cat package-lock.json .npmrc; } | shasum -a 256 | cut -c 1-16
+    { uname -sm; node -v; cat package-lock.json .npmrc; } | sha256 | cut -c 1-16
 }
 
 # `cp -c` clones file by file and is as slow as an install. One clonefile call takes the whole folder.
@@ -98,7 +105,7 @@ install_deps() {
 
     # keep the three used last
     # shellcheck disable=SC2012
-    old=$(ls -dt "$cache"/node_modules-* 2> /dev/null | tail -n +4)
+    old=$({ ls -dt "$cache"/node_modules-* 2> /dev/null || true; } | tail -n +4)
     [ -z "$old" ] || while read -r dir; do delete_later "$dir"; done <<< "$old"
 }
 
