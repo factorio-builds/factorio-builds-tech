@@ -1,4 +1,5 @@
 using FactorioTech.Api.Extensions;
+using FactorioTech.Core;
 using FactorioTech.Core.Domain;
 using System.ComponentModel.DataAnnotations;
 
@@ -20,6 +21,7 @@ public class EditBuildRequest
     ///     If unset (<c>null</c>), the existing value will not be changed.
     /// </summary>
     /// <example>Hello **World**!</example>
+    [StringLength(AppConfig.Policies.Description.MaximumLength)]
     [DataType(DataType.MultilineText)]
     public string? Description { get; set; }
 

@@ -187,6 +187,30 @@ public class BuildEndpointsTests
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest, because);
     }
 
+    [Theory]
+    [InlineData(20_000, HttpStatusCode.Created)]
+    [InlineData(20_001, HttpStatusCode.BadRequest)]
+    public async Task CreateBuild_ShouldLimitTheLengthOfTheDescription(int length, HttpStatusCode expected)
+    {
+        var (client, _) = await api.CreateUser();
+        var form = BuildFormWithoutCover(await client.CreatePayload(), description: new string('a', length))
+            .WithCoverFile(TestImage.Png(200, 100));
+
+        await client.PostAsync("/builds", form).ShouldReturn(expected);
+    }
+
+    [Theory]
+    [InlineData(20_000, HttpStatusCode.OK)]
+    [InlineData(20_001, HttpStatusCode.BadRequest)]
+    public async Task EditDetails_ShouldLimitTheLengthOfTheDescription(int length, HttpStatusCode expected)
+    {
+        var (client, user) = await api.CreateUser();
+        await client.CreateBuild();
+
+        await client.PatchAsync($"/builds/{user.UserName}/my-build",
+            new MultipartFormDataContent().With("description", new string('a', length))).ShouldReturn(expected);
+    }
+
     [Fact]
     public async Task CreateBuild_ShouldRejectAnUnknownPayload()
     {

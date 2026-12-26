@@ -33,6 +33,17 @@ describe("build form validation", () => {
     ["a complete build", {}, []],
     ["a short title", { title: "x" }, ["Too Short!"]],
     ["a long title", { title: "x".repeat(129) }, ["Too Long!"]],
+    ["a long description", { description: "x".repeat(20000) }, []],
+    [
+      "a too long description",
+      { description: "x".repeat(20001) },
+      ["Too Long! The limit is 20000 characters"],
+    ],
+    [
+      "a description that is too long with its line breaks",
+      { description: "x\n".repeat(6667) },
+      ["Too Long! The limit is 20000 characters"],
+    ],
     ["a short slug", { slug: "ab" }, ["Too Short!"]],
     [
       "a reserved slug",

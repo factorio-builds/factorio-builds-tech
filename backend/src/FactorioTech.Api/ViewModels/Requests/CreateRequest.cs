@@ -30,6 +30,7 @@ public class CreateRequestBase
     ///     The build description in Markdown.
     /// </summary>
     /// <example>Hello **World**!</example>
+    [StringLength(AppConfig.Policies.Description.MaximumLength)]
     [DataType(DataType.MultilineText)]
     public string? Description { get; set; }
 
