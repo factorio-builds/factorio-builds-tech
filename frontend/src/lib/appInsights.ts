@@ -1,7 +1,7 @@
 import { ApplicationInsights } from "@microsoft/applicationinsights-web"
 import { ReactPlugin } from "@microsoft/applicationinsights-react-js"
 
-export const reactPlugin = new ReactPlugin()
+const reactPlugin = new ReactPlugin()
 
 let initialized = false
 
