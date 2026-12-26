@@ -4,6 +4,7 @@ import { renderWithProviders } from "../../../test/renderWithProviders"
 import { stubImage } from "../../../test/stubImage"
 import BuildImage from "../BuildImage"
 import ImageUpload from "../ImageUpload"
+import ItemIcon from "../ItemIcon"
 
 const cover = { href: "/covers/1", width: 333, height: 200, size: 1 }
 
@@ -105,6 +106,20 @@ describe("BuildImage", () => {
     )
 
     expect(container.querySelectorAll("img")).toHaveLength(images)
+  })
+})
+
+describe("ItemIcon", () => {
+  it("is lazy before it gets its source, which starts the download", async () => {
+    const setAttribute = vi.spyOn(HTMLImageElement.prototype, "setAttribute")
+
+    await renderWithProviders(<ItemIcon type="item" name="pipe" />)
+
+    const names = setAttribute.mock.calls.map(([name]) => name)
+    expect(names.filter((name) => ["loading", "src"].includes(name))).toEqual([
+      "loading",
+      "src",
+    ])
   })
 })
 

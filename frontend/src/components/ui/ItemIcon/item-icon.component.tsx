@@ -18,6 +18,9 @@ const ItemIcon: React.FC<IItemIconProps> = ({
 }) => {
   return (
     <S.ItemIconWrapper
+      // before `src`: React sets the attributes in this order, and `src` alone
+      // starts the download
+      loading="lazy"
       {...props}
       data-testid="item-icon"
       src={
