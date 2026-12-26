@@ -5,6 +5,9 @@ application. For local development you need the [.NET SDK](https://dotnet.micros
 installed on your machine along with a compatible IDE such as [Visual Studio Code](https://code.visualstudio.com),
 [Visual Studio](https://visualstudio.microsoft.com/vs) or [Rider](https://www.jetbrains.com/rider).
 
+Without the SDK, run commands through `scripts/backend.sh` in the repository root. It downloads the SDK to `~/.cache`
+the first time: `scripts/backend.sh dotnet test`.
+
 ## Components
 
 -   REST (mostly) API: [FactorioTech.Api](src/FactorioTech.Api) powered by [ASP.NET Core MVC Controllers](https://docs.microsoft.com/en-us/aspnet/core/mvc/controllers/actions)
