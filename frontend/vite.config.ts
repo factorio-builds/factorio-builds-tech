@@ -5,7 +5,7 @@ import { tanstackStart } from "@tanstack/react-start/plugin/vite"
 import tsconfigPaths from "vite-tsconfig-paths"
 import webpackStats from "rollup-plugin-webpack-stats"
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   server: {
     port: 3000,
   },
@@ -26,10 +26,14 @@ export default defineConfig({
     },
   },
   ssr: {
-    // Force vite to bundle these CJS-flavored packages so their named exports
-    // resolve in SSR. Without this Node refuses to extract named exports from
-    // CJS modules and the SSR pass blows up.
-    noExternal: ["react-use", "react-redux", "axios-hooks", "lru-cache"],
+    // The build bundles every package, because the image has no node_modules.
+    // The dev server can't run most CJS packages that way, so it only bundles
+    // these CJS-flavored ones: Node refuses to extract their named exports and
+    // the SSR pass blows up.
+    noExternal:
+      command === "build"
+        ? true
+        : ["react-use", "react-redux", "axios-hooks", "lru-cache"],
   },
   resolve: {
     // Prefer the ESM build of packages that ship both — otherwise vite picks
@@ -51,4 +55,4 @@ export default defineConfig({
     // Default output path: dist/webpack-stats.json.
     webpackStats(),
   ],
-})
+}))
