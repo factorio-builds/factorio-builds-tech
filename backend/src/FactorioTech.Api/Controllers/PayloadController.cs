@@ -26,6 +26,7 @@ public partial class PayloadController : ControllerBase
     private readonly PayloadGraphService payloadGraphService;
     private readonly BlueprintConverter blueprintConverter;
     private readonly SlugService slugService;
+    private readonly PayloadQueue payloadQueue;
 
     /// <summary>
     ///     Get payload details
@@ -138,8 +139,12 @@ public partial class PayloadController : ControllerBase
     [Consumes(MediaTypeNames.Application.Json)]
     [ProducesResponseType(typeof(CreatePayloadResult), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> CreatePayload(
-        [FromBody] [Required] CreatePayloadRequest request)
+    public Task<IActionResult> CreatePayload(
+        [FromBody] [Required] CreatePayloadRequest request,
+        CancellationToken cancellationToken) =>
+        payloadQueue.Run(request.Encoded, () => CreatePayload(request), cancellationToken);
+
+    private async Task<IActionResult> CreatePayload(CreatePayloadRequest request)
     {
         var envelope = await blueprintConverter.Decode(request.Encoded);
 

@@ -184,6 +184,7 @@ public class Startup
 
         services.AddTransient<FbsrClient>();
         services.AddSingleton<RenderingQueue>();
+        services.AddSingleton<PayloadQueue>();
         services.AddTransient<BlueprintConverter>();
         services.AddTransient<BuildService>();
         services.AddTransient<PayloadGraphService>();
