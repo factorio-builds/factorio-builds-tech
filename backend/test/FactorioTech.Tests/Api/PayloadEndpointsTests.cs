@@ -86,6 +86,64 @@ public class PayloadEndpointsTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Details_ShouldBeCachedPerOrigin(bool includeChildren)
+    {
+        const string origin = "http://localhost:3000";
+        var (client, _) = await api.CreateUser();
+        var url = $"/payloads/{await client.CreatePayload()}?include_children={includeChildren}";
+
+        // without `Vary`, the browser would reuse this answer for the website, and refuse it without the CORS headers
+        var opened = await client.GetAsync(url);
+        opened.StatusCode.Should().Be(HttpStatusCode.OK);
+        opened.Headers.CacheControl!.ToString().Should().Be("max-age=3600, private");
+        opened.Headers.Vary.Should().Contain("Origin");
+        opened.Headers.Contains("Access-Control-Allow-Origin").Should().BeFalse();
+
+        var fetched = await client.SendAsync(new HttpRequestMessage(HttpMethod.Get, url) { Headers = { { "Origin", origin } } });
+        fetched.StatusCode.Should().Be(HttpStatusCode.OK);
+        fetched.Headers.CacheControl!.ToString().Should().Be("max-age=3600, private");
+        fetched.Headers.Vary.Should().Contain("Origin");
+        fetched.Headers.GetValues("Access-Control-Allow-Origin").Should().Equal(origin);
+
+        var preflight = await client.SendAsync(new HttpRequestMessage(HttpMethod.Options, url)
+        {
+            Headers = { { "Origin", origin }, { "Access-Control-Request-Method", "GET" }, { "Access-Control-Request-Headers", "authorization" } },
+        });
+        preflight.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        preflight.Headers.GetValues("Access-Control-Allow-Origin").Should().Equal(origin);
+        preflight.Headers.CacheControl.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Details_ShouldNotBeCached_WhenThePayloadIsNotFound()
+    {
+        // it may be created later
+        var response = await api.CreateClient().GetAsync($"/payloads/{Hash.Compute(Guid.NewGuid().ToString())}");
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (response.Headers.CacheControl?.MaxAge).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Details_ShouldOnlyDependOnTheLogin_ForAdministrators()
+    {
+        var (client, _) = await api.CreateUser();
+        var (moderator, _) = await api.CreateUser(Role.Moderator);
+        var (admin, _) = await api.CreateUser(Role.Administrator);
+        var hash = await client.CreatePayload();
+        var url = $"/payloads/{hash}?include_children=true";
+
+        // the browser may use a cached answer after a login or logout
+        var guest = await api.CreateClient().GetStringAsync(url);
+        (await client.GetStringAsync(url)).Should().Be(guest);
+        (await moderator.GetStringAsync(url)).Should().Be(guest);
+        (await admin.GetStringAsync(url)).Replace(
+            $@",""delete_rendering"":{{""href"":""https://api.test/payloads/{hash}/rendering"",""method"":""DELETE""}}", "").Should().Be(guest);
+    }
+
+    [Theory]
     [InlineData("")]
     [InlineData("not a blueprint")]
     [InlineData("1eNq=")]

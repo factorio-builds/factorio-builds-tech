@@ -52,6 +52,10 @@ public partial class PayloadController : ControllerBase
         if (payload == null)
             return NotFound();
 
+        // Private, because administrators get another link. An hour, because the format may change with a release.
+        Response.Headers.CacheControl = "private, max-age=3600";
+        Response.Headers.Vary = "Origin";
+
         if (!includeChildren)
         {
             var payloadGraph = await payloadGraphService.GetGraph(payload);
