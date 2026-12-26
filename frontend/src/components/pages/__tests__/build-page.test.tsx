@@ -106,9 +106,11 @@ describe("BuildPage", () => {
 
     it("copies the string of a blueprint once the payload is there", async () => {
       const payload = blueprintPayload()
+      let send = () => {}
+      const sent = new Promise<void>((resolve) => (send = resolve))
       server.use(
         http.get(api(`/payloads/${payload.hash}`), async () => {
-          await delay(100)
+          await sent
           return HttpResponse.json(payload)
         })
       )
@@ -119,6 +121,7 @@ describe("BuildPage", () => {
       await user.click(copy())
 
       expect(screen.getByText("Copying...")).toBeInTheDocument()
+      send()
       await waitFor(() => expect(copy()).toBeEnabled())
       expect(await navigator.clipboard.readText()).toBe(payload.encoded)
     })
