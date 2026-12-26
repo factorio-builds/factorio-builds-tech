@@ -367,6 +367,48 @@ describe("creating a build", () => {
     expect(forms[0]).toMatchObject({ "cover[hash]": "first" })
   })
 
+  it("neither asks for the strings of a book nor needs them", async () => {
+    const forms = captureForm("post", api("/builds"))
+    const requests: string[] = []
+    const answer = JSON.stringify(
+      {
+        payload: bookPayload([
+          bookPayload([blueprintPayload({ hash: "nested", label: "Nested" })]),
+        ]),
+        extracted_slug: { slug: "power-book" },
+      },
+      (key, value) => (key === "encoded" ? undefined : value)
+    )
+    server.use(
+      http.put(api("/payloads"), ({ request }) => {
+        requests.push(request.url)
+        return HttpResponse.json(JSON.parse(answer))
+      })
+    )
+    const { user } = await paste(
+      encode({
+        blueprint_book: book([blueprint(["solar-panel", "accumulator"])]),
+      })
+    )
+    await user.click(button("Continue"))
+    await user.click(await screen.findByRole("button", { name: /^2 ?Cover/ }))
+    await user.click(screen.getByLabelText("Pick a rendered image"))
+    await user.click(button("expand"))
+    await user.click(screen.getAllByRole("button", { name: "expand" })[1])
+    await user.click(button("Select render"))
+    await waitFor(() => expect(button("Save build")).toBeEnabled())
+    await user.click(button("Save build"))
+
+    await waitFor(() => expect(forms).toHaveLength(1))
+    expect(requests).toEqual([api("/payloads?include_encoded=false")])
+    expect(forms[0]).toMatchObject({
+      title: "Power book",
+      slug: "power-book",
+      hash: "hash-of-book",
+      "cover[hash]": "nested",
+    })
+  })
+
   it("uploads a custom cover", async () => {
     const forms = captureForm("post", api("/builds"))
     const { user, container } = await openForm()

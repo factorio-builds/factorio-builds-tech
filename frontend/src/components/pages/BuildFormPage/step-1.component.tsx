@@ -75,6 +75,7 @@ const Step1: React.FC<IStep1Props> = (props) => {
     networkMode: "always",
     mutationFn: async (data) => {
       const res = await http.put<ICreatePayloadResult>("/payloads", {
+        params: { include_encoded: false },
         data,
         accessToken,
       })

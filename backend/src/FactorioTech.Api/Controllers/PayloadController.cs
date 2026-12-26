@@ -133,6 +133,9 @@ public partial class PayloadController : ControllerBase
     ///     Create a payload for the encoded blueprint string. If the blueprint is a `blueprint-book`,
     ///     payloads for all children will be created too.
     /// </summary>
+    /// <param name="request">The request parameters</param>
+    /// <param name="includeEncoded">Specify whether to include the encoded blueprint strings, which are most of the response. They are also available from each payload's `raw` link</param>
+    /// <param name="cancellationToken">Cancelled when the client disconnects</param>
     [Authorize]
     [HttpPut("")]
     [Produces(MediaTypeNames.Application.Json)]
@@ -141,10 +144,11 @@ public partial class PayloadController : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     public Task<IActionResult> CreatePayload(
         [FromBody] [Required] CreatePayloadRequest request,
-        CancellationToken cancellationToken) =>
-        payloadQueue.Run(request.Encoded, () => CreatePayload(request), cancellationToken);
+        [FromQuery(Name = "include_encoded")] bool includeEncoded = true,
+        CancellationToken cancellationToken = default) =>
+        payloadQueue.Run(request.Encoded, () => CreatePayload(request, includeEncoded), cancellationToken);
 
-    private async Task<IActionResult> CreatePayload(CreatePayloadRequest request)
+    private async Task<IActionResult> CreatePayload(CreatePayloadRequest request, bool includeEncoded)
     {
         var envelope = await blueprintConverter.Decode(request.Encoded);
 
@@ -170,7 +174,9 @@ public partial class PayloadController : ControllerBase
 
         return Ok(new CreatePayloadResult
         {
-            Payload = graph.ToViewModel(Url, cache.EncodedByHash()),
+            Payload = includeEncoded
+                ? graph.ToViewModel(Url, cache.EncodedByHash())
+                : graph.ToViewModelWithoutEncoded(Url, includeChildren: true),
             ExtractedSlug =
                 await slugService.Validate(TryValidateModel, envelope.Entity.Label?.ToSlug(), User.GetUserId()),
         });

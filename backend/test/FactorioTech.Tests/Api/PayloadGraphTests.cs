@@ -7,7 +7,9 @@ using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Xunit;
 
 namespace FactorioTech.Tests.Api;
@@ -69,6 +71,28 @@ public class PayloadGraphTests
         }
 
         level.GetProperty("children")[0].GetProperty("label").GetString().Should().Be("Tief \u0000 \"unten\" 🚂");
+    }
+
+    [Fact]
+    public async Task CreatedGraph_ShouldOnlyLackTheEncodedStrings_WhenTheyAreNotIncluded()
+    {
+        var (client, _) = await api.CreateUser();
+        var encoded = await EncodeBook();
+
+        var complete = await CreatePayload("/payloads");
+        var reduced = await CreatePayload("/payloads?include_encoded=false");
+
+        // the outer book, the duplicate twice, and the five nested books with a blueprint in the last one
+        Regex.Matches(complete, @"""encoded"":""0").Should().HaveCount(9);
+        JsonDocument.Parse(complete).RootElement.GetProperty("payload").GetProperty("encoded").GetString().Should().Be(encoded);
+        reduced.Should().Be(Regex.Replace(complete, @"""encoded"":""[^""]*"",", ""));
+
+        async Task<string> CreatePayload(string url)
+        {
+            var response = await client.PutAsJsonAsync(url, new { encoded });
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            return await response.Content.ReadAsStringAsync();
+        }
     }
 
     [Fact]

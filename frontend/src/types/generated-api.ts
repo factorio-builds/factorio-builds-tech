@@ -485,6 +485,12 @@ export interface paths {
   }
   "/payloads": {
     put: {
+      parameters: {
+        query: {
+          /** Specify whether to include the encoded blueprint strings, which are most of the response. They are also available from each payload's `raw` link */
+          include_encoded?: boolean
+        }
+      }
       responses: {
         /** Success */
         200: {
@@ -503,6 +509,7 @@ export interface paths {
         /** Forbidden */
         403: unknown
       }
+      /** The request parameters */
       requestBody: {
         content: {
           "application/json": components["schemas"]["CreatePayloadRequest"]
@@ -1023,7 +1030,10 @@ export interface components {
       hash: string
       /** The game version that was used to create the blueprint. */
       game_version: string
-      /** The raw encoded blueprint string for import in the game or other tools */
+      /**
+       * The raw encoded blueprint string for import in the game or other tools
+       * Not set when the `include_encoded` query parameter is `false`.
+       */
       encoded: string
       /** The ordered list of 1 to 4 icons that is included in the ingame blueprint payload. */
       icons: components["schemas"]["GameIcon"][]
