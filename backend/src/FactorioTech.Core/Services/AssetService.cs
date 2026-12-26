@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Processing;
+using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
 
 namespace FactorioTech.Core.Services;
@@ -29,7 +30,11 @@ public partial class AssetService
     private readonly BlobServiceClient blobServiceClient;
     private readonly ILogger<AssetService> logger;
 
-    public async Task<Stream?> GetGameIcon(IconSize size, IconType type, string key)
+    // Icons never change for a version of the game. Only icons that exist are added, so the game's own files limit
+    // the size of the cache.
+    private static readonly ConcurrentDictionary<(string Version, string FileName, IconSize Size), byte[]> IconCache = new();
+
+    public async Task<byte[]?> GetGameIcon(IconSize size, IconType type, string key)
     {
         var sanitized = Regex.Replace(key, "[^a-zA-Z0-9_-]+", string.Empty, RegexOptions.Compiled)
             switch
@@ -46,6 +51,10 @@ public partial class AssetService
             IconType.Virtual => Path.Combine("signal", $"{sanitized.Replace("-", "_")}.png"),
             _ => throw new ArgumentOutOfRangeException(nameof(type)),
         };
+
+        var cacheKey = (appConfig.FactorioVersion, fileName, size);
+        if (IconCache.TryGetValue(cacheKey, out var cached))
+            return cached;
 
         var containerClient = blobServiceClient.GetBlobContainerClient(AppConfig.StorageContainers.Factorio);
         var blobClient = containerClient.GetBlobClient($"{appConfig.FactorioVersion}/data/base/graphics/icons/{fileName}");
@@ -69,10 +78,9 @@ public partial class AssetService
 
         image.Mutate(x => x.Crop(cropRectangle));
 
-        var output = new MemoryStream();
+        using var output = new MemoryStream();
         await image.SaveAsPngAsync(output);
-        output.Seek(0, SeekOrigin.Begin);
 
-        return output;
+        return IconCache.GetOrAdd(cacheKey, output.ToArray());
     }
 }

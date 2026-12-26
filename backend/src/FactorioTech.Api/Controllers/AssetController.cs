@@ -34,7 +34,11 @@ public partial class AssetController : ControllerBase
     {
         var icon = await assetService.GetGameIcon(size, type, key);
         if (icon == null)
+        {
+            // the icon may be added later
+            Response.Headers.CacheControl = "no-cache";
             return NotFound();
+        }
 
         return File(icon, "image/png");
     }
