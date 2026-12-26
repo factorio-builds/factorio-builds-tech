@@ -40,6 +40,16 @@ public class Program
             .MinimumLevel.Override(typeof(Program).Namespace?.Split('.').First()!, LogEventLevel.Debug)
             .WriteTo.Console();
 
+        // At Information, the libraries write about ten lines for each request, with the full SQL.
+        // The request logging in Startup writes one instead.
+        if (context?.HostingEnvironment.IsDevelopment() != true)
+        {
+            config.MinimumLevel.Override("Microsoft", LogEventLevel.Warning)
+                .MinimumLevel.Override("Microsoft.Hosting.Lifetime", LogEventLevel.Information)
+                .MinimumLevel.Override("System.Net.Http.HttpClient", LogEventLevel.Warning)
+                .MinimumLevel.Override("SixLabors.ImageSharp.Web", LogEventLevel.Warning);
+        }
+
         var telemetryConfiguration = services?.GetService<TelemetryConfiguration>();
         if (telemetryConfiguration != null)
         {
