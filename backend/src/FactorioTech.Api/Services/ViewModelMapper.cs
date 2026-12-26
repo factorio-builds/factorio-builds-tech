@@ -106,17 +106,23 @@ public static class ViewModelMapper
     ///     Maps a payload without the children of a book.
     /// </summary>
     public static PayloadModelBase ToViewModel(this PayloadGraph payload, IUrlHelper urlHelper, string encoded) =>
-        payload.ToViewModel(urlHelper, encoded, null);
+        payload.ToViewModel(urlHelper, _ => encoded, includeChildren: false);
 
     /// <summary>
     ///     Maps a payload with all of its descendants, whose encoded strings must be in <paramref name="encodedByHash" />.
     /// </summary>
     public static PayloadModelBase ToViewModel(this PayloadGraph payload, IUrlHelper urlHelper,
         IReadOnlyDictionary<Hash, string> encodedByHash) =>
-        payload.ToViewModel(urlHelper, encodedByHash[payload.Hash], encodedByHash);
+        payload.ToViewModel(urlHelper, hash => encodedByHash[hash], includeChildren: true);
+
+    /// <summary>
+    ///     Maps a payload without any encoded strings.
+    /// </summary>
+    public static PayloadModelBase ToViewModelWithoutEncoded(this PayloadGraph payload, IUrlHelper urlHelper, bool includeChildren) =>
+        payload.ToViewModel(urlHelper, _ => null, includeChildren);
 
     private static PayloadModelBase ToViewModel(this PayloadGraph payload, IUrlHelper urlHelper,
-        string encoded, IReadOnlyDictionary<Hash, string>? encodedByHash) =>
+        Func<Hash, string?> getEncoded, bool includeChildren) =>
         payload.Type switch
         {
             PayloadType.Blueprint => new BlueprintPayloadModel
@@ -125,7 +131,7 @@ public static class ViewModelMapper
                 Hash = payload.Hash,
                 Type = payload.Type,
                 GameVersion = payload.GameVersion,
-                Encoded = encoded,
+                Encoded = getEncoded(payload.Hash),
                 Label = payload.Label,
                 Description = payload.Description,
                 Icons = payload.Icons,
@@ -138,12 +144,12 @@ public static class ViewModelMapper
                 Hash = payload.Hash,
                 Type = payload.Type,
                 GameVersion = payload.GameVersion,
-                Encoded = encoded,
+                Encoded = getEncoded(payload.Hash),
                 Label = payload.Label,
                 Description = payload.Description,
                 Icons = payload.Icons,
-                Children = encodedByHash != null
-                    ? payload.Children?.Select(c => c.ToViewModel(urlHelper, encodedByHash)) ?? Enumerable.Empty<PayloadModelBase>()
+                Children = includeChildren
+                    ? payload.Children?.Select(c => c.ToViewModel(urlHelper, getEncoded, true)) ?? Enumerable.Empty<PayloadModelBase>()
                     : null,
             },
             _ => throw new ArgumentOutOfRangeException(nameof(payload.Type)),
