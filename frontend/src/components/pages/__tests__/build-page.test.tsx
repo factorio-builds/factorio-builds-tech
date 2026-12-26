@@ -13,7 +13,7 @@ import {
 import { renderWithProviders } from "../../../test/renderWithProviders"
 import { api, server, servePayload } from "../../../test/server"
 import { stubImage } from "../../../test/stubImage"
-import { IFullBuild } from "../../../types/models"
+import { IFullBuild, IFullPayload } from "../../../types/models"
 import { decodeBlueprint } from "../../../utils/blueprint"
 import BuildPage from "../BuildPage"
 import BlueprintJsonTab from "../BuildPage/tabs/blueprint-json-tab.component"
@@ -27,6 +27,18 @@ beforeEach(() => void stubImage())
 // Every tab has an element, and the stylesheet hides all but the active one.
 const activeTab = () =>
   within(document.querySelector<HTMLElement>("div.is-active")!)
+
+function holdPayload(payload: IFullPayload) {
+  let answer!: () => void
+  const held = new Promise<void>((resolve) => (answer = resolve))
+  server.use(
+    http.get(api(`/payloads/${payload.hash}`), async () => {
+      await held
+      return HttpResponse.json(payload)
+    })
+  )
+  return answer
+}
 
 describe("BuildPage", () => {
   it("shows the build", async () => {
@@ -47,6 +59,44 @@ describe("BuildPage", () => {
         "href",
         payload._links.raw.href
       )
+    )
+  })
+
+  it("loads the pictures of the description after the blueprint", async () => {
+    const payload = blueprintPayload()
+    const answer = holdPayload(payload)
+    const description = "Intro\n\n![Station](https://example.com/station.png)"
+
+    await renderWithProviders(
+      <Page build={{ ...fullBuild(payload), description }} />
+    )
+    const picture = screen.getByRole("img", { name: "Station" })
+    expect(picture).not.toHaveAttribute("src")
+    // keeps its place, or the pictures below it would load too
+    expect(picture).toHaveStyle({ minHeight: "300px" })
+
+    answer()
+    await waitFor(() =>
+      expect(picture).toHaveAttribute("src", "https://example.com/station.png")
+    )
+    expect(picture).toHaveAttribute("loading", "lazy")
+    fireEvent.load(picture)
+    expect(picture).not.toHaveStyle({ minHeight: "300px" })
+  })
+
+  it("loads the pictures of the description when the blueprint fails", async () => {
+    const payload = blueprintPayload()
+    server.use(
+      http.get(api(`/payloads/${payload.hash}`), () => HttpResponse.error())
+    )
+    const description = "![Station](https://example.com/station.png)"
+
+    await renderWithProviders(
+      <Page build={{ ...fullBuild(payload), description }} />
+    )
+
+    await waitFor(() =>
+      expect(screen.getByRole("img", { name: "Station" })).toHaveAttribute("src")
     )
   })
 
