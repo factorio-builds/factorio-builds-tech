@@ -1,6 +1,7 @@
 using FactorioTech.Core.Domain;
 using ICSharpCode.SharpZipLib.Zip.Compression;
 using ICSharpCode.SharpZipLib.Zip.Compression.Streams;
+using System.IO.Compression;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -96,6 +97,15 @@ public class BlueprintConverter
 
             throw new Exception($"JSON: {new string(debugJson, 0, length)}", ex);
         }
+    }
+
+    /// <summary>
+    ///     Read the json of a blueprint as it was encoded, without parsing it.
+    /// </summary>
+    public Stream OpenJson(string blueprint)
+    {
+        var compressed = new MemoryStream(Convert.FromBase64String(blueprint[1..]));
+        return new LimitedReadStream(new ZLibStream(compressed, CompressionMode.Decompress), MaxDecompressedBytes);
     }
 
     public async Task<string> Encode(FactorioApi.BlueprintEnvelope envelope)
