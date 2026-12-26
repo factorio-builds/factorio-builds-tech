@@ -104,18 +104,20 @@ describe("BuildPage", () => {
   describe("before the payload has loaded", () => {
     const copy = () => screen.getByRole("button", { name: "Copy to clipboard" })
 
-    it("copies the string of a blueprint once the payload is there", async () => {
+    it("shows and copies the string without waiting for it", async () => {
       const payload = blueprintPayload()
       let send = () => {}
       const sent = new Promise<void>((resolve) => (send = resolve))
       server.use(
-        http.get(api(`/payloads/${payload.hash}`), async () => {
+        http.get(api(`/payloads/${payload.hash}`), () => delay("infinite")),
+        http.get(api(`/payloads/${payload.hash}/raw`), async () => {
           await sent
-          return HttpResponse.json(payload)
+          return HttpResponse.text(payload.encoded)
         })
       )
       const { user } = await renderWithProviders(
-        <Page build={fullBuild(payload)} />
+        <Page build={fullBuild(payload)} />,
+        { url: "/alice/solar-field?tab=blueprint-string" }
       )
 
       await user.click(copy())
@@ -124,33 +126,9 @@ describe("BuildPage", () => {
       send()
       await waitFor(() => expect(copy()).toBeEnabled())
       expect(await navigator.clipboard.readText()).toBe(payload.encoded)
-    })
-
-    it("shows and copies the string of a book without waiting", async () => {
-      const payload = bookPayload([blueprintPayload()])
-      let payloadRequests = 0
-      server.use(
-        http.get(api(`/payloads/${payload.hash}`), async () => {
-          if (++payloadRequests === 1) await delay("infinite")
-          return HttpResponse.json(payload)
-        }),
-        http.get(api(`/payloads/${payload.hash}/raw`), () =>
-          HttpResponse.text(payload.encoded)
-        )
-      )
-      const { user } = await renderWithProviders(
-        <Page build={fullBuild(payload)} />,
-        { url: "/alice/solar-field?tab=blueprint-string" }
-      )
-
       expect(
-        await activeTab().findByDisplayValue(payload.encoded)
+        activeTab().getByDisplayValue(payload.encoded)
       ).toBeInTheDocument()
-      await user.click(copy())
-      await waitFor(() => expect(copy()).toBeEnabled())
-      expect(await navigator.clipboard.readText()).toBe(payload.encoded)
-      // the payload made way for the string, and loads after it
-      expect(await screen.findByText("blueprints (1)")).toBeInTheDocument()
     })
 
     it("can copy again after a failure", async () => {
@@ -230,8 +208,9 @@ describe("BuildPage", () => {
     expect(json).toBeInTheDocument()
   })
 
-  it("decodes the JSON in the browser, not on the server", () => {
+  it("decodes the JSON in the browser, not on the server", async () => {
     const payload = blueprintPayload()
+    servePayload(payload)
     const tab = (
       <QueryClientProvider client={new QueryClient()}>
         <BlueprintJsonTab
@@ -248,7 +227,7 @@ describe("BuildPage", () => {
 
     render(tab, { container, hydrate: true })
 
-    expect(screen.getByRole("textbox")).toHaveTextContent(/solar-panel/)
+    expect(await screen.findByRole("textbox")).toHaveTextContent(/solar-panel/)
     expect(error).not.toHaveBeenCalled()
   })
 
@@ -258,6 +237,7 @@ describe("BuildPage", () => {
     })
     const json = JSON.stringify(decodeBlueprint(encoded), null, 1)
     const payload = blueprintPayload({ encoded })
+    servePayload(payload)
     const { user } = await renderWithProviders(
       <BlueprintJsonTab
         build={fullBuild(payload)}
@@ -265,7 +245,7 @@ describe("BuildPage", () => {
         isActive
       />
     )
-    const box = screen.getByRole("textbox", { name: "Blueprint JSON" })
+    const box = await screen.findByRole("textbox", { name: "Blueprint JSON" })
     const blocks = Array.from(box.children, (block) => block.textContent)
     expect(blocks.length).toBeGreaterThan(2)
     expect(blocks.join("\n")).toBe(json)
@@ -338,7 +318,7 @@ describe("BuildPage", () => {
     expect(screen.getByText("Nested")).toBeInTheDocument()
   })
 
-  it("loads the string of a blueprint in a book once it is expanded", async () => {
+  it("loads the string of a blueprint in a book once it is copied", async () => {
     const payload = bookPayload([blueprintPayload({ hash: "1" })])
     servePayload(payload)
     const requests: string[] = []
@@ -365,8 +345,8 @@ describe("BuildPage", () => {
     const copyButton = activeTab().getByRole("button", {
       name: "Copy to clipboard",
     })
-    await waitFor(() => expect(copyButton).toBeEnabled())
     await user.click(copyButton)
+    await waitFor(() => expect(copyButton).toBeEnabled())
 
     expect(await navigator.clipboard.readText()).toBe("string of 1")
     expect(requests).toHaveLength(2)

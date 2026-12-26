@@ -12,10 +12,10 @@ export const api = (path: string): string =>
 export function servePayload(payload: IFullPayload): void {
   server.use(
     http.get(api(`/payloads/${payload.hash}`), () =>
-      HttpResponse.json(payload)
+      HttpResponse.json({ ...payload, encoded: undefined })
     ),
-    http.get(api("/payloads/:hash/raw"), ({ params }) =>
-      HttpResponse.text(`string of ${params.hash}`)
+    http.get(api(`/payloads/${payload.hash}/raw`), () =>
+      HttpResponse.text(payload.encoded)
     )
   )
 }

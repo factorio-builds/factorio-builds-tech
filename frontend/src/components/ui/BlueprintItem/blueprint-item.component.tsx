@@ -1,7 +1,6 @@
 import React, { useCallback, useState } from "react"
 import { useToggle } from "react-use"
 import { usePress } from "@react-aria/interactions"
-import { skipToken, useQuery } from "@tanstack/react-query"
 import cx from "classnames"
 import Link from "../../../lib/Link"
 import useImage from "../../../hooks/useImage"
@@ -10,8 +9,8 @@ import Editor from "../../../icons/editor"
 import Raw from "../../../icons/raw"
 import { IBlueprintPayload, IFullPayload } from "../../../types/models"
 import { countEntities, isBook } from "../../../utils/build"
-import { http } from "../../../utils/http"
 import { getSmallRendering } from "../../../utils/image"
+import { useLoadBlueprintString } from "../../pages/BuildPage/useBlueprintString"
 import { useBlueprintItemExplorer } from "../BlueprintItemExplorer/blueprint-item-explorer.provider"
 import BlueprintRequiredItems from "../BlueprintRequiredItems"
 import BuildIcon from "../BuildIcon"
@@ -67,19 +66,7 @@ function BlueprintItem(props: IBlueprintItemProps): JSX.Element {
   const { loaded: largeImageIsLoaded } = useImage(
     wasZoomed ? props.image?.href : undefined
   )
-  // Loaded before the user copies it: browsers only allow writing to the
-  // clipboard right after a click.
-  const rawHref =
-    wasExpanded && bpItemExplorer.type === "readOnly" && !props.isBook
-      ? props.raw?.href
-      : undefined
-  const { data: encoded } = useQuery({
-    queryKey: ["encoded", props.hash],
-    queryFn: rawHref
-      ? async ({ signal }) =>
-          (await http.get<string>(rawHref, { signal })).data
-      : skipToken,
-  })
+  const loadString = useLoadBlueprintString(props.hash)
   const { pressProps } = usePress({
     onPress: () => {
       toggleZoomedImage()
@@ -205,8 +192,7 @@ function BlueprintItem(props: IBlueprintItemProps): JSX.Element {
                     )}
                     {!props.isBook && props.raw && (
                       <CopyStringToClipboard
-                        toCopy={encoded ?? ""}
-                        disabled={!encoded}
+                        toCopy={loadString}
                         variant="cta"
                         size="small"
                       />
