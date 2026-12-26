@@ -40,6 +40,23 @@ function encodeBlueprint(label: string): string {
   return `0${deflateSync(JSON.stringify({ blueprint })).toString("base64")}`
 }
 
+/** Goes from any page to the second step of the build form. */
+async function enterBlueprint(page: Page, label: string) {
+  await page.getByRole("link", { name: "Add a build" }).click()
+  await expect(
+    page.getByRole("heading", { name: "Create a build" })
+  ).toBeVisible()
+  const encoded = encodeBlueprint(label)
+  // retried, since text entered before hydration is lost
+  await expect(async () => {
+    await page.getByRole("textbox").fill(encoded)
+    await expect(page.getByRole("button", { name: "Continue" })).toBeEnabled({
+      timeout: 1000,
+    })
+  }).toPass()
+  await page.getByRole("button", { name: "Continue" }).click()
+}
+
 test("logging in survives a reload, and logging out ends the session", async ({
   page,
 }) => {
@@ -58,19 +75,7 @@ test("a Factorio 2.x blueprint can be published", async ({ page }) => {
   const title = `E2E belt ${Date.now()}`
 
   await login(page)
-  await page.getByRole("link", { name: "Add a build" }).click()
-  await expect(
-    page.getByRole("heading", { name: "Create a build" })
-  ).toBeVisible()
-  const encoded = encodeBlueprint(title)
-  // retried, since text entered before hydration is lost
-  await expect(async () => {
-    await page.getByRole("textbox").fill(encoded)
-    await expect(page.getByRole("button", { name: "Continue" })).toBeEnabled({
-      timeout: 1000,
-    })
-  }).toPass()
-  await page.getByRole("button", { name: "Continue" }).click()
+  await enterBlueprint(page, title)
 
   await expect(page.getByLabel("Title")).toHaveValue(title)
   // enabled once the blueprint is rendered, which is the default cover
@@ -89,4 +94,23 @@ test("a Factorio 2.x blueprint can be published", async ({ page }) => {
     .filter({ visible: true })
   // zero until the image has loaded, and when it's broken
   await expect(cover.first()).not.toHaveJSProperty("naturalWidth", 0)
+})
+
+test("the description editor loads nothing from other sites", async ({
+  page,
+}) => {
+  await login(page)
+  const foreign: string[] = []
+  page.on("request", (request) => {
+    const { hostname } = new URL(request.url())
+    // empty for blob: URLs
+    if (hostname && !/(^|\.)(localhost|local\.factorio\.tech)$/.test(hostname)) {
+      foreign.push(request.url())
+    }
+  })
+  await enterBlueprint(page, `E2E editor ${Date.now()}`)
+
+  const bold = page.getByRole("button", { name: "Bold" })
+  await expect(bold.locator("i")).toHaveCSS("mask-image", /^url\("data:image/)
+  expect(foreign).toEqual([])
 })

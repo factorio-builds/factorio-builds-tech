@@ -2,6 +2,7 @@ import React from "react"
 import SimpleMDE from "react-simplemde-editor"
 import "easymde/dist/easymde.min.css"
 import * as S from "./markdown-editor.styles"
+import type { toolbarIcons } from "./toolbar-icons"
 
 interface IMarkdownEditorProps {
   id: string
@@ -17,6 +18,8 @@ const MarkdownEditor = ({
   const options = React.useMemo<EasyMDE.Options>(() => {
     return {
       spellChecker: false,
+      // the icons are in toolbar-icons.ts
+      autoDownloadFontAwesome: false,
       toolbar: [
         "bold",
         "italic",
@@ -33,7 +36,7 @@ const MarkdownEditor = ({
         "preview",
         "|",
         "guide",
-      ],
+      ] satisfies ("|" | keyof typeof toolbarIcons)[],
     }
   }, [])
 
