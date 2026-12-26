@@ -403,6 +403,24 @@ public class PayloadEndpointsTests
     }
 
     [Theory]
+    [InlineData(60, 1423, 60, 1423)]
+    [InlineData(400, 200, 400, 200)]
+    [InlineData(600, 700, 600, 700)]
+    [InlineData(700, 400, 600, 343)]
+    [InlineData(1440, 100, 600, 42)]
+    public async Task Rendering_ShouldOnlyBeShrunk(int width, int height, int expectedWidth, int expectedHeight)
+    {
+        api.RendererReturns(TestImage.Png(width, height));
+        var (client, _) = await api.CreateUser();
+        var hash = await client.CreatePayload();
+
+        var response = await client.GetAsync($"/images/renderings/{hash}?width=600&format=jpg&quality=75");
+
+        response.Content.Headers.ContentType!.MediaType.Should().Be("image/jpeg");
+        Image.Load(await response.Content.ReadAsByteArrayAsync()).Size().Should().Be(new Size(expectedWidth, expectedHeight));
+    }
+
+    [Theory]
     [InlineData(HttpStatusCode.InternalServerError, "error")]
     [InlineData(HttpStatusCode.OK, "")]
     public async Task Rendering_ShouldBeRetried_AfterTheRendererFailed(HttpStatusCode status, string body)

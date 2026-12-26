@@ -111,6 +111,19 @@ public class BuildEndpointsTests
     }
 
     [Fact]
+    public async Task Cover_ShouldNotBeEnlarged_WhenItIsNarrow()
+    {
+        var (client, _) = await api.CreateUser();
+        var form = BuildForm(await client.CreatePayload(), cover: TestImage.Png(60, 1440));
+        var build = await client.PostAsync("/builds", form).ShouldReturn(HttpStatusCode.Created);
+
+        // the website requests at least 100 px, even if the cover is narrower
+        var cover = await client.GetByteArrayAsync($"{build.Link("cover")}?width=100&format=jpg&quality=75");
+
+        Image.Load(cover).Size().Should().Be(new Size(33, 800));
+    }
+
+    [Fact]
     public async Task CreateBuild_ShouldCropTheCover()
     {
         var (client, _) = await api.CreateUser();

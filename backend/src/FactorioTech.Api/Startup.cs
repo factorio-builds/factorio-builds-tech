@@ -21,6 +21,7 @@ using NodaTime.Serialization.SystemTextJson;
 using Serilog;
 using Serilog.Events;
 using SixLabors.ImageSharp.Web.DependencyInjection;
+using SixLabors.ImageSharp.Web.Processors;
 using SixLabors.ImageSharp.Web.Providers;
 using System.Net.Mime;
 using System.Reflection;
@@ -191,6 +192,8 @@ public class Startup
             .RemoveProvider<PhysicalFileSystemProvider>()
             .AddProvider<CoverProvider>()
             .AddProvider<RenderingProvider>()
+            .RemoveProcessor<ResizeWebProcessor>()
+            .AddProcessor<ShrinkProcessor>()
             .SetCache<MemoryImageCache>();
 
         services.AddTransient<FbsrClient>();
