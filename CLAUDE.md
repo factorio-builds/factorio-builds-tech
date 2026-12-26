@@ -35,6 +35,12 @@ scripts/backend.sh dotnet test                                         # all, ne
 
 Don't start a container for the SDK. The first build of a worktree takes more than twice as long there.
 
+## Waiting
+
+- Run a long command in the background and end the turn or do other work. The harness reports when it finishes, so don't poll its output with `sleep`.
+- CI takes about 1 minute for the unit tests of each component and 5 minutes for the images and e2e tests. Watch the pull request with the tool of your harness, or run `gh pr checks <number> --watch --fail-fast` in the background.
+- When a script has to wait for a server, poll the server every second instead of sleeping for a fixed time.
+
 ## Architecture references
 
 Read the relevant doc before making non-trivial changes in a component:
