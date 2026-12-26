@@ -40,12 +40,13 @@ docker run --rm -i -v <project>_fbsr-data:/data alpine tar -C /data -xz < fbsr-d
 | `FBSR_WEBAPI_PORT` | `8080` | Web API bind port |
 | `FBSR_BUILD_HEAP` | `5g` | `-Xmx` value for the one-time asset build |
 | `FBSR_FORCE_REBUILD` | unset | Set to `1` to regenerate the profile on next start |
+| `FBSR_ATLAS_CACHE` | `/data/atlas-cache` | Folder for decoded sprite atlases, up to 1.1 GB. Can be deleted at any time. Set it to an empty value to turn it off |
 
 ## Layout
 
 - `Dockerfile` — multi-stage build, pins three upstream repos via `ARG`s (see `FBSR_REF`, `FDW_REF`, `DCBA_REF`).
 - `entrypoint.sh` — writes `config.json` on first boot, runs `profile-default-vanilla` + `build`, then `bot-run`. The path of the install is only in `config.json` during the build, because `bot-run` exits if it's there and the install isn't.
-- `patches/` — changes that aren't merged upstream. For Factorio 2.1: `0001` is [PR #169](https://github.com/demodude4u/Factorio-FBSR/pull/169) (the recycler moved to its own mod), `0002` is [PR #172](https://github.com/demodude4u/Factorio-FBSR/pull/172) (built-in mods depend on each other). `0003` makes the Web API read the `max_width` and `max_height` that the renderer already supports, and adds `supersample`. `0004` loads a sprite atlas when a blueprint needs it, instead of all of them at the start (64 MB each). Drop a patch once `FBSR_REF` contains it.
+- `patches/` — changes that aren't merged upstream. For Factorio 2.1: `0001` is [PR #169](https://github.com/demodude4u/Factorio-FBSR/pull/169) (the recycler moved to its own mod), `0002` is [PR #172](https://github.com/demodude4u/Factorio-FBSR/pull/172) (built-in mods depend on each other). `0003` makes the Web API read the `max_width` and `max_height` that the renderer already supports, and adds `supersample`. `0004` loads a sprite atlas when a blueprint needs it, instead of all of them at the start (64 MB each). `0005` keeps the decoded atlases on the disk, because decoding them takes most of the time of the first drawing after a break. Drop a patch once `FBSR_REF` contains it.
 - `smoke-test.sh` — renders a small blueprint and checks that a PNG of the requested size comes back.
 
 ## Bumping upstream

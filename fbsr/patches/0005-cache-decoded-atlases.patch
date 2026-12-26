@@ -1,0 +1,169 @@
+diff --git a/FactorioBlueprintStringRenderer/src/com/demod/fbsr/AtlasCache.java b/FactorioBlueprintStringRenderer/src/com/demod/fbsr/AtlasCache.java
+new file mode 100644
+index 0000000..1c1531c
+--- /dev/null
++++ b/FactorioBlueprintStringRenderer/src/com/demod/fbsr/AtlasCache.java
+@@ -0,0 +1,143 @@
++package com.demod.fbsr;
++
++import java.awt.image.BufferedImage;
++import java.awt.image.DataBufferInt;
++import java.io.File;
++import java.io.IOException;
++import java.nio.ByteBuffer;
++import java.nio.ByteOrder;
++import java.nio.channels.FileChannel;
++import java.nio.file.Files;
++import java.nio.file.Path;
++import java.nio.file.StandardCopyOption;
++import java.nio.file.StandardOpenOption;
++
++import org.slf4j.Logger;
++import org.slf4j.LoggerFactory;
++
++/**
++ * Keeps the pixels of decoded atlases in files. Reading one takes a fraction of
++ * the time that decoding its WebP takes, which is most of the time of the first
++ * drawing after a break. Off unless FBSR_ATLAS_CACHE names a folder. A file that
++ * can't be used is ignored, and written again. The files of all atlases of the
++ * vanilla profile take 1.1 GB.
++ */
++class AtlasCache {
++	private static final Logger LOGGER = LoggerFactory.getLogger(AtlasCache.class);
++
++	private static final int MAGIC = 0x41544c31;
++	private static final int HEADER_SIZE = 28;
++	private static final int BUFFER_SIZE = 1 << 20;
++	private static final long MIN_FREE_SPACE = 1L << 30;
++
++	private static final String FOLDER = System.getenv("FBSR_ATLAS_CACHE");
++
++	static BufferedImage read(File assetsZip, int atlasId) {
++		if (!isEnabled()) {
++			return null;
++		}
++
++		Path file = getFile(assetsZip, atlasId);
++		if (!Files.exists(file)) {
++			return null;
++		}
++
++		try (FileChannel channel = FileChannel.open(file, StandardOpenOption.READ)) {
++			ByteBuffer buffer = newBuffer();
++			buffer.limit(HEADER_SIZE);
++			readFully(channel, buffer);
++			if (buffer.getInt() != MAGIC || buffer.getLong() != assetsZip.length()
++					|| buffer.getLong() != assetsZip.lastModified()) {
++				return null;
++			}
++
++			int width = buffer.getInt();
++			int height = buffer.getInt();
++			if (channel.size() != HEADER_SIZE + 4L * width * height) {
++				return null;
++			}
++
++			BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
++			int[] pixels = ((DataBufferInt) image.getRaster().getDataBuffer()).getData();
++			for (int i = 0; i < pixels.length;) {
++				int count = Math.min(pixels.length - i, BUFFER_SIZE / 4);
++				buffer.clear().limit(count * 4);
++				readFully(channel, buffer);
++				buffer.asIntBuffer().get(pixels, i, count);
++				i += count;
++			}
++			return image;
++		} catch (Exception e) {
++			LOGGER.warn("Failed to read {}", file, e);
++			return null;
++		}
++	}
++
++	static void write(File assetsZip, int atlasId, BufferedImage image) {
++		if (!isEnabled() || image.getType() != BufferedImage.TYPE_INT_ARGB) {
++			return;
++		}
++
++		Path file = getFile(assetsZip, atlasId);
++		Path temp = file.resolveSibling(file.getFileName() + ".tmp");
++		try {
++			Files.createDirectories(file.getParent());
++			if (Files.getFileStore(file.getParent()).getUsableSpace() < MIN_FREE_SPACE) {
++				LOGGER.warn("Not writing {}, the disk is almost full", file);
++				return;
++			}
++			try (FileChannel channel = FileChannel.open(temp, StandardOpenOption.CREATE, StandardOpenOption.WRITE,
++					StandardOpenOption.TRUNCATE_EXISTING)) {
++				ByteBuffer buffer = newBuffer();
++				buffer.putInt(MAGIC).putLong(assetsZip.length()).putLong(assetsZip.lastModified());
++				buffer.putInt(image.getWidth()).putInt(image.getHeight()).flip();
++				writeFully(channel, buffer);
++
++				int[] pixels = ((DataBufferInt) image.getRaster().getDataBuffer()).getData();
++				for (int i = 0; i < pixels.length;) {
++					int count = Math.min(pixels.length - i, BUFFER_SIZE / 4);
++					buffer.clear().limit(count * 4);
++					buffer.asIntBuffer().put(pixels, i, count);
++					writeFully(channel, buffer);
++					i += count;
++				}
++			}
++			// a renderer that stops while it writes leaves no broken file
++			Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
++		} catch (Exception e) {
++			LOGGER.warn("Failed to write {}", file, e);
++			try {
++				Files.deleteIfExists(temp);
++			} catch (IOException ignored) {
++				// the next write replaces it
++			}
++		}
++	}
++
++	private static boolean isEnabled() {
++		return FOLDER != null && !FOLDER.isEmpty();
++	}
++
++	private static Path getFile(File assetsZip, int atlasId) {
++		return Path.of(FOLDER, assetsZip.getName() + "-atlas" + atlasId + ".argb");
++	}
++
++	private static ByteBuffer newBuffer() {
++		return ByteBuffer.allocateDirect(BUFFER_SIZE).order(ByteOrder.LITTLE_ENDIAN);
++	}
++
++	private static void readFully(FileChannel channel, ByteBuffer buffer) throws IOException {
++		while (buffer.hasRemaining()) {
++			if (channel.read(buffer) < 0) {
++				throw new IOException("The file is too short");
++			}
++		}
++		buffer.flip();
++	}
++
++	private static void writeFully(FileChannel channel, ByteBuffer buffer) throws IOException {
++		while (buffer.hasRemaining()) {
++			channel.write(buffer);
++		}
++	}
++}
+diff --git a/FactorioBlueprintStringRenderer/src/com/demod/fbsr/AtlasPackage.java b/FactorioBlueprintStringRenderer/src/com/demod/fbsr/AtlasPackage.java
+index 1ab6b17..fb054ca 100644
+--- a/FactorioBlueprintStringRenderer/src/com/demod/fbsr/AtlasPackage.java
++++ b/FactorioBlueprintStringRenderer/src/com/demod/fbsr/AtlasPackage.java
+@@ -456,10 +456,15 @@ public class AtlasPackage {
+ 		try (ZipFile zip = new ZipFile(fileAssetsZip)) {
+ 			for (int i = 0; i < atlasIds.length; i++) {
+ 				int atlasId = atlasIds[i];
++				images[i] = AtlasCache.read(fileAssetsZip, atlasId);
++				if (images[i] != null) {
++					continue;
++				}
+ 				ZipEntry entry = zip.getEntry("atlas" + atlasId + ".webp");
+ 				try (InputStream is = zip.getInputStream(entry)) {
+ 					images[i] = ImageIO.read(is);
+ 				}
++				AtlasCache.write(fileAssetsZip, atlasId, images[i]);
+ 			}
+ 			return images;
+ 		} catch (Exception e) {
