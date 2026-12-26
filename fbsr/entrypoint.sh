@@ -3,7 +3,8 @@ set -euo pipefail
 
 # FBSR launcher: configures the renderer on first start, then runs `bot-run`.
 #
-# Required env (only on the FIRST start of a fresh ${FBSR_DATA} volume):
+# Required env (only when the assets have to be built: on the first start of a
+# fresh ${FBSR_DATA} volume, or with FBSR_FORCE_REBUILD):
 #   FACTORIO_INSTALL    — path to a Factorio install root (must contain bin/, data/)
 #
 # Optional:
@@ -41,7 +42,7 @@ write_initial_config() {
         "assets":   "${FBSR_DATA}/assets"
     },
     "factorio": {
-        "install": "${FACTORIO_INSTALL:-}",
+        "install": null,
         "executable": null
     },
     "modportal": {
@@ -59,19 +60,31 @@ needs_build() {
     return 1
 }
 
+if needs_build && [[ -z "${FACTORIO_INSTALL:-}" || ! -d "${FACTORIO_INSTALL}/data" ]]; then
+    echo ">>> fbsr: building the assets of profile '${PROFILE}' needs a Factorio install, and there is none at FACTORIO_INSTALL='${FACTORIO_INSTALL:-}'." >&2
+    echo ">>> fbsr: mount one, or fill ${FBSR_DATA} with assets that were built on another machine (see fbsr/README.md)." >&2
+    exit 1
+fi
+
 if [[ ! -f "${FBSR_DATA}/config.json" ]]; then
     echo ">>> fbsr: first run on this volume — writing config.json"
-    : "${FACTORIO_INSTALL:?FACTORIO_INSTALL must be set on first run (path to factorio install root)}"
     write_initial_config
 fi
 
 if needs_build; then
     echo ">>> fbsr: building profile '${PROFILE}' (one-time; needs lots of heap)"
+    fbsr cfg-factorio -install "${FACTORIO_INSTALL}"
     if [[ ! -d "${FBSR_DATA}/profiles/${PROFILE}" ]]; then
         fbsr profile-default-vanilla
     fi
     # Asset build can be heap-hungry. Override JAVA_TOOL_OPTIONS for this step.
     JAVA_TOOL_OPTIONS="-Xmx${FBSR_BUILD_HEAP:-5g}" fbsr build "${PROFILE}"
+fi
+
+# Only the build reads the install. The bot exits if config.json names one that
+# isn't there, so it starts without it.
+if grep -Eq '"install": *"' "${FBSR_DATA}/config.json"; then
+    fbsr cfg-factorio -no-install
 fi
 
 echo ">>> fbsr: starting bot (Web API on :${WEBAPI_PORT})"
