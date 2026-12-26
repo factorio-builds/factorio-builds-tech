@@ -15,7 +15,7 @@
                 <button type="submit" class="btn btn-lg btn-primary btn-block"
                         name="provider" value="@provider.Name"
                         title="Log in using your @provider.DisplayName account">
-                    <i class="fab fa-@provider.Name.ToLowerInvariant()"></i>
+                    <partial name="_Icon" model="provider.Name" />
                     @provider.DisplayName
                 </button>
             }

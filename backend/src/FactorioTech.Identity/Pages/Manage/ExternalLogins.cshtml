@@ -19,7 +19,7 @@
         {
             <tr>
                 <td id="@($"login-provider-{login.LoginProvider}")">
-                    <i class="fab fa-@login.LoginProvider.ToLowerInvariant()"></i>
+                    <partial name="_Icon" model="login.LoginProvider" />
                     @login.ProviderDisplayName
                 </td>
                 <td>
@@ -31,7 +31,7 @@
                                 <input asp-for="@login.ProviderKey" name="ProviderKey" type="hidden" />
                                 <button type="submit" class="btn btn-sm btn-outline-danger"
                                         title="Remove this @login.ProviderDisplayName login from your account">
-                                    <i class="fas fa-trash-alt"></i>
+                                    <partial name="_Icon" model='"trash"' />
                                     Remove
                                 </button>
                             </div>
