@@ -130,7 +130,7 @@ public class Startup
         }));
         services.AddDbContext<AppDbContext>(options =>
         {
-            options.UseNpgsql(configuration.GetConnectionString("Postgres"),
+            options.UseNpgsql(DatabaseConnection.WithPoolLimit(configuration.GetConnectionString("Postgres")),
                 o => o.UseNodaTime());
 
             if (environment.IsDevelopment())
