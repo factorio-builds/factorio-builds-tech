@@ -4,11 +4,13 @@
 // http.Server to the standard Web fetch handler the build emits.
 import { createServer } from "node:http"
 import { createReadStream, statSync, existsSync } from "node:fs"
-import { constants, createGzip } from "node:zlib"
+import { readFile } from "node:fs/promises"
+import { brotliCompress, constants, createGzip, gzip } from "node:zlib"
 import { extname, join } from "node:path"
 import { Readable } from "node:stream"
 import { fileURLToPath } from "node:url"
 import { pipeline } from "node:stream/promises"
+import { promisify } from "node:util"
 import server from "./dist/server/server.js"
 
 const here = fileURLToPath(new URL(".", import.meta.url))
@@ -43,29 +45,67 @@ function send(...streams) {
   })
 }
 
-function serveStaticFile(filePath, req, res) {
+// Each file is compressed once and kept, instead of again for every visitor.
+// The files don't change while the server runs.
+const compressed = new Map()
+
+const encoders = {
+  br: promisify(brotliCompress),
+  gzip: promisify(gzip),
+}
+
+function compressFile(filePath, encoding) {
+  const key = `${encoding}:${filePath}`
+  let entry = compressed.get(key)
+  if (!entry) {
+    entry = { body: undefined }
+    entry.done = readFile(filePath)
+      .then(encoders[encoding])
+      .then((body) => (entry.body = body))
+    entry.done.catch(() => compressed.delete(key))
+    compressed.set(key, entry)
+  }
+  return entry
+}
+
+// Brotli is smaller, but takes about a second for the largest file. Until it's
+// done, visitors get gzip.
+async function readCompressed(filePath, req) {
+  if (accepts(req, "br")) {
+    const { body } = compressFile(filePath, "br")
+    if (body) return { encoding: "br", body }
+  }
+  if (accepts(req, "gzip")) {
+    return { encoding: "gzip", body: await compressFile(filePath, "gzip").done }
+  }
+}
+
+async function serveStaticFile(filePath, req, res) {
   try {
     const stat = statSync(filePath)
     if (!stat.isFile()) return false
     const ext = extname(filePath)
-    const acceptsGzip = (req.headers["accept-encoding"] ?? "").includes("gzip")
-    const baseHeaders = {
+    const headers = {
       "content-type": mimeMap[ext] ?? "application/octet-stream",
       "cache-control": req.url.includes("/assets/")
         ? "public, max-age=31536000, immutable"
         : "public, max-age=300",
     }
-    if (acceptsGzip && shouldCompress(ext)) {
-      res.writeHead(200, {
-        ...baseHeaders,
-        "content-encoding": "gzip",
-        vary: "accept-encoding",
-      })
-      send(createReadStream(filePath), createGzip(), res)
-    } else {
-      res.writeHead(200, { ...baseHeaders, "content-length": stat.size })
-      send(createReadStream(filePath), res)
+    if (shouldCompress(ext)) {
+      headers.vary = "accept-encoding"
+      const file = await readCompressed(filePath, req)
+      if (file) {
+        res.writeHead(200, {
+          ...headers,
+          "content-encoding": file.encoding,
+          "content-length": file.body.length,
+        })
+        res.end(file.body)
+        return true
+      }
     }
+    res.writeHead(200, { ...headers, "content-length": stat.size })
+    send(createReadStream(filePath), res)
     return true
   } catch {
     return false
@@ -78,9 +118,11 @@ function isHtml(response) {
   return response.headers.get("content-type")?.startsWith("text/html") ?? false
 }
 
-function acceptsGzip(req) {
+function accepts(req, encoding) {
   const accepted = req.headers["accept-encoding"] ?? ""
-  return /\bgzip\b(?!\s*;\s*q=0(\.0*)?\s*(,|$))/.test(accepted)
+  return new RegExp(
+    `\\b${encoding}\\b(?!\\s*;\\s*q=0(\\.0*)?\\s*(,|$))`
+  ).test(accepted)
 }
 
 createServer(async (req, res) => {
@@ -96,15 +138,15 @@ createServer(async (req, res) => {
   // 1) /assets/* → client bundle
   if (url.pathname.startsWith("/assets/")) {
     const filePath = join(clientDir, url.pathname)
-    if (existsSync(filePath) && serveStaticFile(filePath, req, res)) return
+    if (existsSync(filePath) && (await serveStaticFile(filePath, req, res))) return
   }
 
   // 2) Anything that looks like a static asset → public/ first, then client/
   if (url.pathname !== "/" && /\.[a-zA-Z0-9]+$/.test(url.pathname)) {
     const publicPath = join(publicDir, url.pathname)
-    if (existsSync(publicPath) && serveStaticFile(publicPath, req, res)) return
+    if (existsSync(publicPath) && (await serveStaticFile(publicPath, req, res))) return
     const clientPath = join(clientDir, url.pathname)
-    if (existsSync(clientPath) && serveStaticFile(clientPath, req, res)) return
+    if (existsSync(clientPath) && (await serveStaticFile(clientPath, req, res))) return
   }
 
   // 3) Fall through to the SSR handler (uses Web Fetch API).
@@ -136,7 +178,7 @@ createServer(async (req, res) => {
         response.body &&
         req.method !== "HEAD" &&
         !response.headers.has("content-encoding") &&
-        acceptsGzip(req)
+        accepts(req, "gzip")
       ) {
         delete responseHeaders["content-length"]
         responseHeaders["content-encoding"] = "gzip"

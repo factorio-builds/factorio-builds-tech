@@ -4,7 +4,7 @@ import fs from "node:fs"
 import net from "node:net"
 import os from "node:os"
 import path from "node:path"
-import { gunzipSync, gzipSync } from "node:zlib"
+import { brotliDecompressSync, gunzipSync, gzipSync } from "node:zlib"
 
 // Stands in for the build, which the tests run without.
 const APP = `
@@ -108,6 +108,8 @@ async function get(target: string, options?: Options) {
 
 const PAGE = "<p>solar field</p>".repeat(200)
 
+const SCRIPT = "console.log('solar field')\n".repeat(200)
+
 describe("serve-prod", () => {
   beforeEach(async () => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), "serve-prod-"))
@@ -118,6 +120,9 @@ describe("serve-prod", () => {
     fs.mkdirSync(path.join(dir, "public"))
     fs.writeFileSync(path.join(dir, "public/large.bin"), "")
     fs.truncateSync(path.join(dir, "public/large.bin"), 50_000_000)
+
+    fs.mkdirSync(path.join(dir, "dist/client/assets"), { recursive: true })
+    fs.writeFileSync(path.join(dir, "dist/client/assets/app.js"), SCRIPT)
 
     port = await freePort()
     // the low limit makes files that stay open visible
@@ -153,6 +158,41 @@ describe("serve-prod", () => {
       await send(raw("/large.bin"), { hangUp: true })
     }
     expect(await send(raw("/"))).toMatch(/^HTTP\/1\.1 200 /)
+  })
+
+  it("sends a script as gzip first, and as brotli once that is ready", async () => {
+    const first = await get("/assets/app.js", { encoding: "gzip, br" })
+    expect(first.head).toContain("content-encoding: gzip")
+    expect(first.head).toContain(`content-length: ${first.body.length}`)
+    expect(first.head).toContain("vary: accept-encoding")
+    expect(gunzipSync(first.body).toString()).toBe(SCRIPT)
+
+    await vi.waitFor(async () => {
+      const { head, body } = await get("/assets/app.js", {
+        encoding: "gzip, br",
+      })
+      expect(head).toContain("content-encoding: br")
+      expect(head).toContain("immutable")
+      expect(brotliDecompressSync(body).toString()).toBe(SCRIPT)
+    })
+    expect((await get("/assets/app.js")).head).toContain(
+      "content-encoding: gzip"
+    )
+  })
+
+  it("compresses a script only once", async () => {
+    await get("/assets/app.js")
+    fs.writeFileSync(path.join(dir, "dist/client/assets/app.js"), "changed")
+
+    const { body } = await get("/assets/app.js")
+    expect(gunzipSync(body).toString()).toBe(SCRIPT)
+  })
+
+  it("sends a script as is to a client without compression", async () => {
+    const { head, body } = await get("/assets/app.js", { encoding: "" })
+    expect(head).not.toContain("content-encoding")
+    expect(head).toContain("vary: accept-encoding")
+    expect(body.toString()).toBe(SCRIPT)
   })
 
   it("compresses a page", async () => {
