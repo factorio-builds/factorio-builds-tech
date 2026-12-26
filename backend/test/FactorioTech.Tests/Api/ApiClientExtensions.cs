@@ -33,13 +33,13 @@ public static class ApiClientExtensions
         BuildFormWithoutCover(hash, slug, title, tags).WithCoverFile(cover ?? TestImage.Png(1200, 600));
 
     public static MultipartFormDataContent BuildFormWithoutCover(string hash,
-        string? slug = "my-build", string title = "My build", string[]? tags = null)
+        string? slug = "my-build", string title = "My build", string[]? tags = null, string description = "A *description*")
     {
         var form = new MultipartFormDataContent
         {
             { new StringContent(hash), "hash" },
             { new StringContent(title), "title" },
-            { new StringContent("A *description*"), "description" },
+            { new StringContent(description), "description" },
             { new StringContent("item"), "version.icons[0].type" },
             { new StringContent("spidertron"), "version.icons[0].name" },
         };

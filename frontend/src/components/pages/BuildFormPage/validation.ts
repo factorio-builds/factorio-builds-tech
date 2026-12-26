@@ -7,6 +7,7 @@ const SUPPORTED_FORMATS = [
   "image/gif",
   "image/png",
 ] as const
+const DESCRIPTION_LENGTH = 20000
 
 export const validation = {
   isBook: Yup.boolean(),
@@ -27,7 +28,13 @@ export const validation = {
       ["account", "admin", "administrator", "delete", "edit", "import", "raw"],
       "A slug cannot use a reserved keyword"
     ),
-  description: Yup.string(),
+  description: Yup.string().test(
+    "descriptionLength",
+    `Too Long! The limit is ${DESCRIPTION_LENGTH} characters`,
+    // the form is sent with two characters per line break
+    (value) =>
+      (value ?? "").replace(/\r?\n/g, "\r\n").length <= DESCRIPTION_LENGTH
+  ),
   tags: Yup.array(Yup.string()).test({
     name: "tags-required",
     message: "At least one tag must be selected",

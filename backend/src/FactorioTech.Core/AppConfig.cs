@@ -35,6 +35,13 @@ public class AppConfig
             public const string Blocklist = "account,admin,administrator,delete,edit,import,build,raw";
         }
 
+        public static class Description
+        {
+            // The website renders the Markdown for every visitor on one thread. That takes up to 0.5 s for a
+            // text of this length, and quadratically longer for a longer one.
+            public const int MaximumLength = 20_000;
+        }
+
         public class BlueprintString
         {
             // base64 with a leading 0
