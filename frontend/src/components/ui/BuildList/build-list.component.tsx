@@ -14,12 +14,14 @@ import * as S from "./build-list.styles"
 
 interface IBuildListProps {
   items: IThinBuild[]
+  // the user has more builds than these
+  hasMore?: boolean
 }
 
 type TSortKey = "title" | "created_at" | "updated_at"
 type TSortDirection = "asc" | "desc"
 
-const BuildList: React.FC<IBuildListProps> = ({ items }) => {
+const BuildList: React.FC<IBuildListProps> = ({ items, hasMore }) => {
   const router = useRouter()
 
   const [sortBy, setSortBy] = useState<{
@@ -53,7 +55,11 @@ const BuildList: React.FC<IBuildListProps> = ({ items }) => {
         </S.Title>
 
         <S.Subtitle>
-          <b>{items.length}</b> builds
+          <b>
+            {items.length}
+            {hasMore && "+"}
+          </b>{" "}
+          builds
         </S.Subtitle>
       </Stacker>
 
@@ -89,7 +95,7 @@ const BuildList: React.FC<IBuildListProps> = ({ items }) => {
             </tr>
           </thead>
           <tbody>
-            {items
+            {[...items]
               .sort((a, b) => {
                 if (sortBy.direction === "desc") {
                   return a[sortBy.key].localeCompare(b[sortBy.key])

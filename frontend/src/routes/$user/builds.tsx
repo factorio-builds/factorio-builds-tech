@@ -1,19 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router"
 import UserBuildListPage from "../../components/pages/UserBuildListPage"
-import type { IUserBuildListPageProps } from "../../components/pages/UserBuildListPage/user-build-list-page.component"
-import { http } from "../../utils/http"
+import { getUserBuilds } from "../../utils/user-builds"
 
 export const Route = createFileRoute("/$user/builds")({
   loader: async ({ params }) => {
-    const { user } = params
     try {
-      const res = await http.get<IUserBuildListPageProps>(
-        `/users/${user}/builds`
-      )
-      return { builds: res.data.builds }
+      return await getUserBuilds(params.user, 1)
     } catch (err) {
       console.error(err)
-      return { builds: [] as IUserBuildListPageProps["builds"] }
+      return { builds: [], hasMore: false }
     }
   },
   head: ({ params }) => ({
@@ -23,6 +18,15 @@ export const Route = createFileRoute("/$user/builds")({
 })
 
 function UserBuildsRoute() {
-  const { builds } = Route.useLoaderData()
-  return <UserBuildListPage builds={builds} />
+  const { user } = Route.useParams()
+  const { builds, hasMore } = Route.useLoaderData()
+  return (
+    <UserBuildListPage
+      // another user starts with their first page again
+      key={user}
+      user={user}
+      builds={builds}
+      hasMore={hasMore}
+    />
+  )
 }
