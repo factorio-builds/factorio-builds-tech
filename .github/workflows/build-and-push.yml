@@ -91,10 +91,13 @@ jobs:
           done
           for pid in "${pids[@]}"; do wait "$pid"; done
 
+  # Starts together with the images, and has everything else running by the
+  # time that the images are there.
   e2e:
     runs-on: ubuntu-latest
-    needs: build-and-push
+    timeout-minutes: 20
     permissions:
+      actions: read
       contents: read
       packages: read
     env:
@@ -135,6 +138,26 @@ jobs:
           echo "127.0.0.1 local.factorio.tech api.local.factorio.tech identity.local.factorio.tech" \
             | sudo tee -a /etc/hosts
 
+      - name: Start the services that aren't built here
+        run: |
+          docker compose -f docker-compose.yaml -f docker-compose.ci.yaml up -d \
+            traefik postgres azurite fake-github fbsr
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Install Playwright browsers
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+
+      - name: Wait for the images
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          scripts/wait-for-ci-step.sh "images (backend)" "Build and push"
+          scripts/wait-for-ci-step.sh "images (web)" "Build and push"
+
       - name: Start stack
         run: |
           docker compose -f docker-compose.yaml -f docker-compose.ci.yaml up -d
@@ -162,14 +185,6 @@ jobs:
           echo "::error::API did not seed within 5 minutes"
           docker compose -f docker-compose.yaml -f docker-compose.ci.yaml logs --tail=200 api identity
           exit 1
-
-      - name: Install frontend dependencies
-        working-directory: frontend
-        run: npm ci
-
-      - name: Install Playwright browsers
-        working-directory: frontend
-        run: npx playwright install --with-deps chromium
 
       - name: Run Playwright tests
         working-directory: frontend
