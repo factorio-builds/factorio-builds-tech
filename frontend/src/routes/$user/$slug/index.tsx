@@ -3,6 +3,7 @@ import BuildPage from "../../../components/pages/BuildPage"
 import LayoutDefault from "../../../components/ui/LayoutDefault"
 import { useRouter } from "../../../lib/router"
 import type { IBuildWithoutString } from "../../../types/models"
+import { publicRuntimeConfig } from "../../../utils/config"
 import { http } from "../../../utils/http"
 
 export const Route = createFileRoute("/$user/$slug/")({
@@ -28,6 +29,15 @@ export const Route = createFileRoute("/$user/$slug/")({
         title: loaderData?.build
           ? `Factorio Builds | ${loaderData.build.title}`
           : "Factorio Builds | Error",
+      },
+    ],
+    // The page only requests the payload once the scripts run, and without
+    // cookies, which browsers do on another connection than for the images
+    links: [
+      {
+        rel: "preconnect",
+        href: publicRuntimeConfig.apiUrl,
+        crossOrigin: "anonymous",
       },
     ],
   }),
