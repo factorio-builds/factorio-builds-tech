@@ -28,12 +28,13 @@ public static class ViewModelMapper
         new()
         {
             Links = urlHelper.BuildLinks(builds, query, hasMore),
-            Builds = builds.Select(b => b.ToThinViewModel(urlHelper)),
+            Builds = builds.Select(b => b.ToThinViewModel(urlHelper, includeDescription: false)),
             CurrentCount = builds.Count,
             TotalCount = totalCount,
         };
 
-    public static ThinBuildModel ToThinViewModel(this Build build, IUrlHelper urlHelper) =>
+    public static ThinBuildModel ToThinViewModel(this Build build, IUrlHelper urlHelper,
+        bool includeDescription = true) =>
         new()
         {
             Links = urlHelper.BuildThinLinks(build),
@@ -42,7 +43,7 @@ public static class ViewModelMapper
             UpdatedAt = build.UpdatedAt,
             Icons = build.Icons,
             Title = build.Title,
-            Description = build.Description,
+            Description = includeDescription ? build.Description : null,
             Owner = build.Owner?.ToViewModel() ?? new ThinUserModel { Username = build.OwnerSlug },
             LatestType = build.LatestType,
             LatestGameVersion = Version.Parse(build.LatestGameVersion),

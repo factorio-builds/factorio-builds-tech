@@ -240,8 +240,9 @@ public class BuildEndpointsTests
         var (client, user) = await api.CreateUser();
         await client.CreateBuild(tags: new[] { "/belt/balancer", "/power/solar" });
 
-        await client.PatchAsync($"/builds/{user.UserName}/my-build",
+        var edited = await client.PatchAsync($"/builds/{user.UserName}/my-build",
             new MultipartFormDataContent().With("title", "New title")).ShouldReturn(HttpStatusCode.OK);
+        edited.GetProperty("description").GetString().Should().Be("A *description*");
 
         var build = await client.GetAsync($"/builds/{user.UserName}/my-build").ShouldReturn(HttpStatusCode.OK);
         build.GetProperty("title").GetString().Should().Be("New title");
@@ -315,8 +316,9 @@ public class BuildEndpointsTests
         await client.CreateBuild();
         var hash = await client.CreatePayload();
 
-        await client.PostAsync($"/builds/{user.UserName}/my-build/versions",
+        var added = await client.PostAsync($"/builds/{user.UserName}/my-build/versions",
             VersionForm(hash, await LatestVersionId(user))).ShouldReturn(HttpStatusCode.Created);
+        added.GetProperty("description").GetString().Should().Be("A *description*");
 
         var build = await client.GetAsync($"/builds/{user.UserName}/my-build").ShouldReturn(HttpStatusCode.OK);
         build.GetProperty("latest_version").GetProperty("hash").GetString().Should().Be(hash);
@@ -555,6 +557,25 @@ public class BuildEndpointsTests
 
         (await Slugs(client, $"/builds?q={word[..12]}")).Should().Equal("match");
         (await Slugs(client, $"/builds?q={word.ToUpperInvariant()}")).Should().Equal("match");
+    }
+
+    [Fact]
+    public async Task ListBuilds_ShouldLeaveOutTheDescription()
+    {
+        var word = $"zz{Guid.NewGuid():N}";
+        var (client, user) = await api.CreateUser();
+        var created = await client.CreateBuild(title: $"The {word} build");
+        created.GetProperty("description").GetString().Should().Be("A *description*");
+
+        foreach (var url in new[] { $"/builds?q={word}", $"/users/{user.UserName}/builds" })
+        {
+            var list = await client.GetAsync(url).ShouldReturn(HttpStatusCode.OK);
+            var build = list.GetProperty("builds").EnumerateArray().Should().ContainSingle().Subject;
+            build.TryGetProperty("description", out _).Should().BeFalse(url);
+        }
+
+        var details = await client.GetAsync($"/builds/{user.UserName}/my-build").ShouldReturn(HttpStatusCode.OK);
+        details.GetProperty("description").GetString().Should().Be("A *description*");
     }
 
     [Fact]

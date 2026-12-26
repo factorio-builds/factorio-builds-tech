@@ -120,6 +120,7 @@ public abstract class BuildModelBase<TUser, TLinks> : ViewModelBase<TLinks>
 
     /// <summary>
     ///     The build's description in Markdown.
+    ///     Lists of builds leave it out.
     /// </summary>
     [DataType(DataType.MultilineText)]
     public string? Description { get; set; }

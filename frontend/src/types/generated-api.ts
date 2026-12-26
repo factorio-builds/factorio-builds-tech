@@ -907,7 +907,10 @@ export interface components {
       icons: components["schemas"]["GameIcon"][]
       /** The title or display name of the build. */
       title: string
-      /** The build's description in Markdown. */
+      /**
+       * The build's description in Markdown.
+       * Lists of builds leave it out.
+       */
       description?: string | null
       /** The user who created the build. */
       owner: components["schemas"]["FullUserModel"]
@@ -1088,7 +1091,10 @@ export interface components {
       icons: components["schemas"]["GameIcon"][]
       /** The title or display name of the build. */
       title: string
-      /** The build's description in Markdown. */
+      /**
+       * The build's description in Markdown.
+       * Lists of builds leave it out.
+       */
       description?: string | null
       /** The user who created the build. */
       owner: components["schemas"]["ThinUserModel"]
