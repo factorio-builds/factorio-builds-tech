@@ -1,5 +1,6 @@
 import * as React from "react"
 import { useState } from "react"
+import Link from "../../../lib/Link"
 import { useRouter } from "../../../lib/router"
 import Caret from "../../../icons/caret"
 import { IThinBuild } from "../../../types/models"
@@ -108,9 +109,9 @@ const BuildList: React.FC<IBuildListProps> = ({ items }) => {
                     />
                   </td>
                   <td>
-                    <a href={`/${router.query.user}/${item.slug}`}>
+                    <Link href={`/${router.query.user}/${item.slug}`}>
                       {item.title}
-                    </a>
+                    </Link>
                   </td>
                   <td style={{ width: "1px" }}>
                     <Tooltip content={formatSince(item.created_at)}>
