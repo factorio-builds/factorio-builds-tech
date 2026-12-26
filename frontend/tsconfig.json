@@ -18,7 +18,6 @@
     "allowJs": true,
     "noEmit": true,
     "verbatimModuleSyntax": false,
-    "baseUrl": ".",
     "paths": {
       "~/*": ["./src/*"]
     }
