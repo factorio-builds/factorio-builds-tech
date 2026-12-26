@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router"
 import BuildFormPage from "../../../components/pages/BuildFormPage"
 import LayoutDefault from "../../../components/ui/LayoutDefault"
-import type { IFullBuild } from "../../../types/models"
+import type { IEditableBuild, IFullBuild } from "../../../types/models"
 import { http } from "../../../utils/http"
 
 export const Route = createFileRoute("/$user/$slug/edit")({
@@ -10,7 +10,10 @@ export const Route = createFileRoute("/$user/$slug/edit")({
     try {
       const res = await http.get<IFullBuild>(`/builds/${user}/${slug}`)
       if (!res.data) throw new Error("Build not found")
-      return { build: res.data, errors: undefined }
+      // The form loads the blueprint itself, so keep it out of the HTML.
+      const { payload: _payload, ...latest_version } = res.data.latest_version
+      const build: IEditableBuild = { ...res.data, latest_version }
+      return { build, errors: undefined }
     } catch (err) {
       const message = err instanceof Error ? err.message : "Unknown error"
       return { build: undefined, errors: message }

@@ -4,6 +4,10 @@ type schemas = components["schemas"]
 
 export type IThinBuild = schemas["ThinBuildModel"]
 export type IFullBuild = schemas["FullBuildModel"]
+/** A build without its blueprint, which can be hundreds of kilobytes. */
+export type IEditableBuild = Omit<IFullBuild, "latest_version"> & {
+  latest_version: Omit<IFullBuild["latest_version"], "payload">
+}
 export type IThinUser = schemas["ThinUserModel"]
 export type IUser = schemas["FullUserModel"]
 export type IBlueprintPayload = schemas["BlueprintPayloadModel"]

@@ -3,7 +3,11 @@ import { useMutation, useQuery } from "@tanstack/react-query"
 import { Form, Formik } from "formik"
 import { useRouter } from "../../../lib/router"
 import { useAppSelector } from "../../../redux/store"
-import { IFullBuild, IFullPayload, IThinBuild } from "../../../types/models"
+import {
+  IEditableBuild,
+  IFullPayload,
+  IThinBuild,
+} from "../../../types/models"
 import { http } from "../../../utils/http"
 import Container from "../../ui/Container"
 import LayoutDefault from "../../ui/LayoutDefault"
@@ -28,7 +32,7 @@ interface IBuildFormPageCreating {
 
 interface IBuildFormPageEditing {
   type: "EDIT"
-  build: IFullBuild
+  build: IEditableBuild
 }
 
 type TBuildFormPage = IBuildFormPageCreating | IBuildFormPageEditing
