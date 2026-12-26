@@ -22,17 +22,18 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build-and-push:
+  images:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        # groups in docker-bake.hcl, backend includes the fast tests
+        group: [backend, web, fbsr]
     permissions:
       contents: read
       packages: write
     steps:
       - name: Checkout
         uses: actions/checkout@v7
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
 
       - name: Login to GitHub Container Registry
         uses: docker/login-action@v4
@@ -41,102 +42,54 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Build and push
+        uses: docker/bake-action@v7
+        with:
+          source: .
+          files: docker-bake.hcl
+          targets: ${{ matrix.group }}
+        env:
+          REPO: ghcr.io/${{ github.repository }}
+          VERSION: ${{ env.version }}
+          BRANCH: ${{ github.ref }}
+          SHA: ${{ github.sha }}
+          SOURCE: ${{ github.server_url }}/${{ github.repository }}
+          BUILD_URI: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+  # The required check of a pull request, so it has to fail when an image did.
+  # Without `always()` it would be skipped, which counts as passed.
+  build-and-push:
+    runs-on: ubuntu-latest
+    needs: images
+    if: always()
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check that all images were built
+        run: test "${{ needs.images.result }}" = success
+
+      - name: Checkout
+        uses: actions/checkout@v7
+
       - name: Ensure tags are in sync
         run: diff frontend/src/tags.json backend/tags.json
 
-      - name: Run tests
-        # A stage of the image, so that the tests run on the code that is published.
-        # The images of the api and of identity below reuse its build.
-        uses: docker/build-push-action@v7
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v4
         with:
-          context: ./backend
-          file: ./backend/Dockerfile
-          target: test
-          push: false
-          build-args: |
-            version=${{ env.version }}
-            build_branch=${{ github.ref }}
-            build_sha=${{ github.sha }}
-            build_uri=${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push - fbsr
-        uses: docker/build-push-action@v7
-        with:
-          context: ./fbsr
-          file: ./fbsr/Dockerfile
-          push: true
-          tags: |
-            ghcr.io/${{ github.repository }}/fbsr:${{ env.version }}
-            ghcr.io/${{ github.repository }}/fbsr:ci
-          cache-from: type=registry,ref=ghcr.io/${{ github.repository }}/fbsr:ci
-          cache-to: type=inline
-          labels: |
-            org.opencontainers.image.version=${{ env.version }}
-            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-            org.opencontainers.image.revision=${{ github.sha }}
-            org.opencontainers.image.ref.name=${{ github.ref }}
-
-      - name: Build and push - web
-        uses: docker/build-push-action@v7
-        with:
-          context: ./frontend
-          file: ./frontend/Dockerfile
-          push: true
-          build-args: |
-            version=${{ env.version }}
-            build_branch=${{ github.ref }}
-            build_sha=${{ github.sha }}
-            build_uri=${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          tags: |
-            ghcr.io/${{ github.repository }}/web:${{ env.version }}
-            ghcr.io/${{ github.repository }}/web:ci
-          labels: |
-            org.opencontainers.image.version=${{ env.version }}
-            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-            org.opencontainers.image.revision=${{ github.sha }}
-            org.opencontainers.image.ref.name=${{ github.ref }}
-
-      - name: Build and push - api
-        uses: docker/build-push-action@v7
-        with:
-          context: ./backend
-          file: ./backend/Dockerfile
-          target: api
-          push: true
-          build-args: |
-            version=${{ env.version }}
-            build_branch=${{ github.ref }}
-            build_sha=${{ github.sha }}
-            build_uri=${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          tags: |
-            ghcr.io/${{ github.repository }}/api:${{ env.version }}
-            ghcr.io/${{ github.repository }}/api:ci
-          labels: |
-            org.opencontainers.image.version=${{ env.version }}
-            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-            org.opencontainers.image.revision=${{ github.sha }}
-            org.opencontainers.image.ref.name=${{ github.ref }}
-
-      - name: Build and push - identity
-        uses: docker/build-push-action@v7
-        with:
-          context: ./backend
-          file: ./backend/Dockerfile
-          target: identity
-          push: true
-          build-args: |
-            version=${{ env.version }}
-            build_branch=${{ github.ref }}
-            build_sha=${{ github.sha }}
-            build_uri=${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          tags: |
-            ghcr.io/${{ github.repository }}/identity:${{ env.version }}
-            ghcr.io/${{ github.repository }}/identity:ci
-          labels: |
-            org.opencontainers.image.version=${{ env.version }}
-            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-            org.opencontainers.image.revision=${{ github.sha }}
-            org.opencontainers.image.ref.name=${{ github.ref }}
+      - name: Tag the images as the latest ones
+        run: |
+          for image in api identity web fbsr; do
+            repo=ghcr.io/${{ github.repository }}/$image
+            docker buildx imagetools create --tag "$repo:ci" "$repo:${{ env.version }}" &
+            pids+=($!)
+          done
+          for pid in "${pids[@]}"; do wait "$pid"; done
 
   e2e:
     runs-on: ubuntu-latest
