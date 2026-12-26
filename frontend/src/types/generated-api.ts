@@ -118,6 +118,10 @@ export interface paths {
           /** The slug of the desired build */
           slug: string
         }
+        query: {
+          /** Specify whether to include the encoded blueprint string, which can be several megabytes. It is also available from the payload's `raw` link */
+          include_encoded?: boolean
+        }
       }
       responses: {
         /** The details of the requested build */

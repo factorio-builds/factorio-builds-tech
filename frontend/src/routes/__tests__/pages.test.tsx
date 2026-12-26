@@ -33,7 +33,21 @@ const build = fullBuild(payload)
 
 function serveBuild() {
   server.use(
-    http.get(api("/builds/alice/solar-field"), () => HttpResponse.json(build))
+    http.get(api("/builds/alice/solar-field"), ({ request }) => {
+      const { latest_version } = build
+      const withString =
+        new URL(request.url).searchParams.get("include_encoded") !== "false"
+      return HttpResponse.json({
+        ...build,
+        latest_version: {
+          ...latest_version,
+          payload: {
+            ...latest_version.payload,
+            encoded: withString ? payload.encoded : undefined,
+          },
+        },
+      })
+    })
   )
   servePayload(payload)
 }

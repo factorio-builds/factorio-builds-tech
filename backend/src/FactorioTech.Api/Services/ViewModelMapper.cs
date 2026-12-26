@@ -51,7 +51,7 @@ public static class ViewModelMapper
         };
 
     public static FullBuildModel ToFullViewModel(this Build build, IUrlHelper urlHelper,
-        PayloadGraph payload, bool currentUserIsFollower) =>
+        PayloadGraph payload, bool currentUserIsFollower, bool includeEncoded) =>
         new()
         {
             Links = urlHelper.BuildFullLinks(build, currentUserIsFollower),
@@ -63,7 +63,7 @@ public static class ViewModelMapper
             Description = build.Description,
             LatestType = build.LatestType,
             LatestGameVersion = Version.Parse(build.LatestGameVersion),
-            LatestVersion = build.LatestVersion?.ToFullViewModel(urlHelper, payload) ?? throw new ArgumentNullException(nameof(build.LatestVersion)),
+            LatestVersion = build.LatestVersion?.ToFullViewModel(urlHelper, payload, includeEncoded) ?? throw new ArgumentNullException(nameof(build.LatestVersion)),
             Tags = build.Tags,
             Owner = build.Owner?.ToViewModel() ?? throw new ArgumentNullException(nameof(build.Owner)),
         };
@@ -88,7 +88,7 @@ public static class ViewModelMapper
         };
 
     public static FullVersionModel ToFullViewModel(this BuildVersion version, IUrlHelper urlHelper,
-        PayloadGraph payload) =>
+        PayloadGraph payload, bool includeEncoded) =>
         new()
         {
             Links = urlHelper.BuildLinks(version),
@@ -98,8 +98,10 @@ public static class ViewModelMapper
             CreatedAt = version.CreatedAt,
             Name = version.Name,
             Description = version.Description,
-            Payload = payload.ToViewModel(urlHelper, version.Payload?.Encoded
-                      ?? throw new ArgumentNullException(nameof(version.Payload))),
+            Payload = includeEncoded
+                ? payload.ToViewModel(urlHelper, version.Payload?.Encoded
+                    ?? throw new ArgumentNullException(nameof(version.Payload)))
+                : payload.ToViewModelWithoutEncoded(urlHelper, includeChildren: false),
         };
 
     /// <summary>
