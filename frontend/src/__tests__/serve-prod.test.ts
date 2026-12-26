@@ -332,7 +332,20 @@ describe("serve-prod", () => {
       expect(await visit()).toMatch(/^1,/)
     })
 
-    it.each(["/visit?a=1", "/api/visit", "/failing"])(
+    it("shares a page between links that only differ in their click id", async () => {
+      const page = await visit()
+      expect(page).toMatch(/^1,/)
+      expect(await visit("/visit?fbclid=abc")).toBe(page)
+      expect(await visit("/visit?utm_source=x&gclid=d%26f")).toBe(page)
+    })
+
+    it.each([
+      "/visit?a=1",
+      "/visit?fbclid=abc&a=1",
+      "/visit?xfbclid=abc",
+      "/api/visit",
+      "/failing",
+    ])(
       "doesn't keep %s",
       async (target) => {
         expect(await visit(target)).toMatch(/^1/)
