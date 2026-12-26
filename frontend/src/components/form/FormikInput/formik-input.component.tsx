@@ -3,9 +3,9 @@ import { FieldProps, useField } from "formik"
 import dynamic from "../../../lib/dynamic"
 import Input from "../Input"
 
-const DynamicMarkdownEditor = dynamic(() => import("../MarkdownEditor"), {
-  ssr: false,
-})
+export const loadMarkdownEditor = () => import("../MarkdownEditor")
+
+const DynamicMarkdownEditor = dynamic(loadMarkdownEditor, { ssr: false })
 
 interface IFormikInputProps extends FieldProps {
   id: string

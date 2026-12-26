@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react"
+import React, { useEffect, useMemo, useState } from "react"
 import { useMutation } from "@tanstack/react-query"
 import { FormikProps } from "formik"
 import { useAppSelector } from "../../../redux/store"
@@ -16,6 +16,7 @@ import {
 } from "../../../utils/blueprint"
 import { tagsFromHeuristics } from "../../../utils/blueprint-heuristics"
 import FormError from "../../form/FormError"
+import { loadMarkdownEditor } from "../../form/FormikInput"
 import Input from "../../form/Input"
 import InputWrapper from "../../form/InputWrapper"
 import Button from "../../ui/Button"
@@ -117,6 +118,13 @@ const Step1: React.FC<IStep1Props> = (props) => {
       }
     }
   }, [encoded])
+
+  useEffect(() => {
+    if (stepState.isValid) {
+      // The next step shows it. If this fails, it is loaded again there.
+      loadMarkdownEditor().catch(() => {})
+    }
+  }, [stepState.isValid])
 
   async function preFillForm(): Promise<void> {
     if (!stepState.isValid) {
