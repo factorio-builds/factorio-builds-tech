@@ -6,10 +6,12 @@ on:
     paths:
       - "backend/**"
       - ".github/workflows/backend-tests.yml"
+      - ".github/actions/docker-in-memory/**"
   pull_request:
     paths:
       - "backend/**"
       - ".github/workflows/backend-tests.yml"
+      - ".github/actions/docker-in-memory/**"
 
 permissions:
   contents: read
@@ -27,6 +29,14 @@ jobs:
         working-directory: backend
     steps:
       - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/docker-in-memory
+
+      - name: Start pulling the images of the test containers
+        run: |
+          for image in postgres:latest mcr.microsoft.com/azure-storage/azurite; do
+            docker pull --quiet "$image" &> /dev/null &
+          done
 
       - uses: actions/setup-dotnet@v6
         with:
