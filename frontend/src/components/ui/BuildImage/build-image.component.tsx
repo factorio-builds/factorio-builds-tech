@@ -1,16 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from "react"
 import { IThinBuild } from "../../../types/models"
+import { getResizedImage } from "../../../utils/image"
 import * as S from "./build-image.styles"
-
-const getSrc = (href: string, width: number) =>
-  `${href}?width=${width}&format=jpg&quality=75`
 
 // steps of 100px, none wider than the stored image
 const generateSrcSet = (image: IThinBuild["_links"]["cover"]) => {
   const steps = Math.max(Math.floor(image.width / 100), 1)
 
   return Array.from({ length: steps }, (_, index) => (index + 1) * 100)
-    .map((width) => `${getSrc(image.href, width)} ${width}w`)
+    .map((width) => `${getResizedImage(image.href, width)} ${width}w`)
     .join(", ")
 }
 
@@ -81,7 +79,7 @@ function BuildImage({
             loading="lazy"
             sizes={sizes}
             srcSet={srcSet}
-            src={getSrc(image.href, 500)}
+            src={getResizedImage(image.href, 500)}
             ref={imageRef}
             onError={fail}
             style={{ width: "100%", height: "auto" }}

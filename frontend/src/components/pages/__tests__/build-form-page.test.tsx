@@ -347,6 +347,7 @@ describe("creating a build", () => {
   })
 
   it("uses a render of one of the blueprints as the cover of a book", async () => {
+    const { instances } = stubImage()
     const forms = captureForm("post", api("/builds"))
     const { user } = await openForm(
       encode({
@@ -365,6 +366,12 @@ describe("creating a build", () => {
 
     await waitFor(() => expect(forms).toHaveLength(1))
     expect(forms[0]).toMatchObject({ "cover[hash]": "first" })
+    // the row and the check before saving load the same small image
+    expect(new Set(instances.map((image) => image.src))).toEqual(
+      new Set([
+        api("/images/renderings/first?width=600&format=jpg&quality=75"),
+      ])
+    )
   })
 
   it("neither asks for the strings of a book nor needs them", async () => {

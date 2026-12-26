@@ -1,5 +1,6 @@
 import { useMemo } from "react"
 import getConfig from "../../../utils/config"
+import { getSmallRendering } from "../../../utils/image"
 import useImage from "../../../hooks/useImage"
 import { IStep2Props } from "./step-2.component"
 
@@ -20,7 +21,9 @@ function useCanSave(
     }
 
     return formikProps.values.cover.hash
-      ? `${publicRuntimeConfig.apiUrl}/images/renderings/${formikProps.values.cover.hash}`
+      ? getSmallRendering(
+          `${publicRuntimeConfig.apiUrl}/images/renderings/${formikProps.values.cover.hash}`
+        )
       : null
   }, [
     payloadData._links.rendering?.href,

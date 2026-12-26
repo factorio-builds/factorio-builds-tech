@@ -9,6 +9,7 @@ import Editor from "../../../icons/editor"
 import Raw from "../../../icons/raw"
 import { IBlueprintPayload, IFullPayload } from "../../../types/models"
 import { countEntities, isBook } from "../../../utils/build"
+import { getSmallRendering } from "../../../utils/image"
 import { useBlueprintItemExplorer } from "../BlueprintItemExplorer/blueprint-item-explorer.provider"
 import BlueprintRequiredItems from "../BlueprintRequiredItems"
 import BuildIcon from "../BuildIcon"
@@ -54,11 +55,22 @@ function BlueprintItem(props: IBlueprintItemProps): JSX.Element {
   // Unlike `expanded`, stays true after collapsing, to keep the loaded image.
   const [wasExpanded, setWasExpanded] = useState(false)
   const [zoomedImage, toggleZoomedImage] = useToggle(false)
+  // Also stays true, to keep the large image once it is loaded.
+  const [wasZoomed, setWasZoomed] = useState(false)
+  const smallImage = props.image
+    ? getSmallRendering(props.image.href)
+    : undefined
   const { loaded: imageIsLoaded, error: imageFailed } = useImage(
-    wasExpanded ? props.image?.href : undefined
+    wasExpanded ? smallImage : undefined
+  )
+  const { loaded: largeImageIsLoaded } = useImage(
+    wasZoomed ? props.image?.href : undefined
   )
   const { pressProps } = usePress({
-    onPress: toggleZoomedImage,
+    onPress: () => {
+      toggleZoomedImage()
+      setWasZoomed(true)
+    },
   })
 
   const title = props.title || "[unnamed]"
@@ -108,7 +120,7 @@ function BlueprintItem(props: IBlueprintItemProps): JSX.Element {
           <img
             {...pressProps}
             className={cx({ "is-zoomed": zoomedImage })}
-            src={props.image.href}
+            src={largeImageIsLoaded ? props.image.href : smallImage}
             alt=""
             width={200}
           />

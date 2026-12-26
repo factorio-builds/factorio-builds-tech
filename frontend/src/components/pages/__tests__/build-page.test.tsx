@@ -366,12 +366,12 @@ describe("BuildPage", () => {
     const nestedBlueprint = expandButtons()[1]
     await user.click(nestedBlueprint)
     expect(renders().map((image) => image.src)).toEqual([
-      api("/images/renderings/1"),
+      api("/images/renderings/1?width=600&format=jpg&quality=75"),
     ])
     expect(shownRender()).toBeNull()
 
     act(() => renders()[0].settle("load"))
-    expect(shownRender()).toHaveAttribute("src", api("/images/renderings/1"))
+    expect(shownRender()).toHaveAttribute("src", renders()[0].src)
 
     await user.click(nestedBlueprint)
     expect(shownRender()).toBeNull()
@@ -379,6 +379,36 @@ describe("BuildPage", () => {
     await user.click(nestedBlueprint)
     expect(shownRender()).toBeInTheDocument()
     expect(renders()).toHaveLength(1)
+  })
+
+  it("shows the small render of a zoomed blueprint until the large one is loaded", async () => {
+    const { instances } = stubImage({ outcome: "pending" })
+    const renders = () =>
+      instances.filter((image) => image.src.includes("/images/renderings/"))
+    const shownRender = () =>
+      document.querySelector('img[src*="/images/renderings/"]')
+    const payload = bookPayload([blueprintPayload({ hash: "1" })])
+    servePayload(payload)
+    const { user } = await renderWithProviders(
+      <Page build={fullBuild(payload)} />
+    )
+    await user.click(await screen.findByRole("button", { name: "expand" }))
+    act(() => renders()[0].settle("load"))
+
+    await user.click(shownRender()!)
+    const [small, large] = renders().map((image) => image.src)
+    expect(large).toBe(api("/images/renderings/1"))
+    expect(shownRender()).toHaveClass("is-zoomed")
+    expect(shownRender()).toHaveAttribute("src", small)
+
+    act(() => renders()[1].settle("load"))
+    expect(shownRender()).toHaveClass("is-zoomed")
+    expect(shownRender()).toHaveAttribute("src", large)
+
+    await user.click(shownRender()!)
+    await user.click(shownRender()!)
+    expect(shownRender()).toHaveAttribute("src", large)
+    expect(renders()).toHaveLength(2)
   })
 
   it("stops waiting when the render of a blueprint fails", async () => {
