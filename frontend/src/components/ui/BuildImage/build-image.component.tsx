@@ -82,7 +82,7 @@ function BuildImage({
             src={getResizedImage(image.href, 500)}
             ref={imageRef}
             onError={fail}
-            style={{ width: "100%", height: "auto" }}
+            style={{ width: "100%", height: "100%", objectFit: "cover" }}
             alt=""
           />
         )}

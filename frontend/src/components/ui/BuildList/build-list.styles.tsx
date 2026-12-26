@@ -24,6 +24,16 @@ export const Sort = styled("button", {
   color: "#fff",
 })
 
+// the column is as narrow as its content, and a cover has no width of its own
+export const Cover = styled("div", {
+  width: "64px",
+
+  // with 64px, the table is wider than a tablet
+  "@media screen and (max-width: 1023px)": {
+    width: "48px",
+  },
+})
+
 export const Table = styled("table", {
   width: "100%",
   textAlign: "left",

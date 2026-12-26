@@ -105,14 +105,16 @@ const BuildList: React.FC<IBuildListProps> = ({ items, hasMore }) => {
               .map((item) => (
                 <tr key={item.slug}>
                   <td style={{ width: "1px" }}>
-                    <BuildImage
-                      image={{
-                        ...item._links.cover,
-                        width: 64,
-                        height: 64,
-                      }}
-                      sizes="64px"
-                    />
+                    <S.Cover>
+                      <BuildImage
+                        image={{
+                          ...item._links.cover,
+                          width: 64,
+                          height: 64,
+                        }}
+                        sizes="64px"
+                      />
+                    </S.Cover>
                   </td>
                   <td>
                     <Link href={`/${router.query.user}/${item.slug}`}>
