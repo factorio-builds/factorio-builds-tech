@@ -14,14 +14,14 @@ import * as S from "./build-list.styles"
 
 interface IBuildListProps {
   items: IThinBuild[]
-  // the user has more builds than these
-  hasMore?: boolean
+  // more than the items when only a part of them is loaded
+  totalCount: number
 }
 
 type TSortKey = "title" | "created_at" | "updated_at"
 type TSortDirection = "asc" | "desc"
 
-const BuildList: React.FC<IBuildListProps> = ({ items, hasMore }) => {
+const BuildList: React.FC<IBuildListProps> = ({ items, totalCount }) => {
   const router = useRouter()
 
   const [sortBy, setSortBy] = useState<{
@@ -55,11 +55,8 @@ const BuildList: React.FC<IBuildListProps> = ({ items, hasMore }) => {
         </S.Title>
 
         <S.Subtitle>
-          <b>
-            {items.length}
-            {hasMore && "+"}
-          </b>{" "}
-          builds
+          <b>{totalCount}</b> builds
+          {totalCount > items.length && ` (${items.length} shown)`}
         </S.Subtitle>
       </Stacker>
 

@@ -171,6 +171,7 @@ describe("BuildList", () => {
             updated_at: "2021-04-01T00:00:00Z",
           }),
         ]}
+        totalCount={2}
       />,
       options
     )
@@ -188,7 +189,10 @@ describe("BuildList", () => {
 
   it("opens a build without loading the site again", async () => {
     const { user, currentUrl } = await renderWithProviders(
-      <BuildList items={[thinBuild({ slug: "a", title: "Alpha" })]} />,
+      <BuildList
+        items={[thinBuild({ slug: "a", title: "Alpha" })]}
+        totalCount={1}
+      />,
       options
     )
 
@@ -198,7 +202,7 @@ describe("BuildList", () => {
   })
 
   it("says so when the user has no builds", async () => {
-    await renderWithProviders(<BuildList items={[]} />, options)
+    await renderWithProviders(<BuildList items={[]} totalCount={0} />, options)
 
     expect(screen.getByText("No builds")).toBeInTheDocument()
     expect(screen.queryByRole("table")).not.toBeInTheDocument()
