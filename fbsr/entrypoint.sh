@@ -11,11 +11,14 @@ set -euo pipefail
 #   FBSR_WEBAPI_PORT    — defaults to 8080
 #   FBSR_PROFILE        — defaults to vanilla
 #   FBSR_FORCE_REBUILD  — if "1", regenerates assets on this start
+#   FBSR_ATLAS_CACHE    — folder for decoded sprites, defaults to ${FBSR_DATA}/atlas-cache;
+#                         empty turns the cache off
 
 FBSR_HOME="${FBSR_HOME:-/fbsr}"
 FBSR_DATA="${FBSR_DATA:-/data}"
 WEBAPI_PORT="${FBSR_WEBAPI_PORT:-8080}"
 PROFILE="${FBSR_PROFILE:-vanilla}"
+export FBSR_ATLAS_CACHE="${FBSR_ATLAS_CACHE-${FBSR_DATA}/atlas-cache}"
 
 cd "${FBSR_DATA}"
 
