@@ -117,7 +117,16 @@ public class Startup
                             "https://local.factorio.tech", "http://localhost:3000")));
         });
 
-        services.AddSingleton(_ => new BlobServiceClient(configuration.GetConnectionString("Storage")));
+        services.AddSingleton(_ => new BlobServiceClient(configuration.GetConnectionString("Storage"), new BlobClientOptions
+        {
+            Retry =
+            {
+                // The defaults are 100 seconds and 5 retries, so a storage that doesn't answer would hold up every
+                // image for 10 minutes. The files are at most a few megabytes.
+                NetworkTimeout = TimeSpan.FromSeconds(10),
+                MaxRetries = 2,
+            },
+        }));
         services.AddDbContext<AppDbContext>(options =>
         {
             options.UseNpgsql(configuration.GetConnectionString("Postgres"),
