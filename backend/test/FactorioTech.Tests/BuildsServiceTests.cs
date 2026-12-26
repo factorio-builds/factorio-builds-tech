@@ -333,4 +333,27 @@ public class BuildsServiceTests : IClassFixture<TestDatabase>, IAsyncLifetime
         (await update.Should().ThrowAsync<PostgresException>())
             .Which.SqlState.Should().Be(PostgresErrorCodes.UniqueViolation);
     }
+
+    [Fact]
+    [Trait("Type", "Slow")]
+    public async Task Builds_ShouldBeReadInTheOrderOfTheirTitle_WithoutSorting()
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+
+        // the planner prefers to read and sort the whole table while it is as small as here
+        command.CommandText = $"""
+            SET enable_seqscan = off;
+            EXPLAIN {dbContext.Builds.OrderBy(b => b.Title).ToQueryString()}
+            """;
+
+        var plan = new List<string>();
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+            plan.Add(reader.GetString(0));
+
+        plan.Should().Contain(line => line.Contains("Index Scan using \"IX_Builds_Title\""))
+            .And.NotContain(line => line.Contains("Sort"));
+    }
 }
