@@ -74,7 +74,7 @@ public partial class PayloadController : ControllerBase
     [ProducesResponseType(typeof(string), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
-    [ResponseCache(Duration = OneMonthInSeconds, Location = ResponseCacheLocation.Any)]
+    [ResponseCache(Duration = OneMonthInSeconds, Location = ResponseCacheLocation.Any, VaryByHeader = "Origin")]
     public async Task<IActionResult> GetRaw([Required] Hash hash)
     {
         var encoded = await dbContext.Payloads.AsNoTracking()
@@ -100,7 +100,7 @@ public partial class PayloadController : ControllerBase
     [ProducesResponseType(typeof(string), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
-    [ResponseCache(Duration = OneMonthInSeconds, Location = ResponseCacheLocation.Any)]
+    [ResponseCache(Duration = OneMonthInSeconds, Location = ResponseCacheLocation.Any, VaryByHeader = "Origin")]
     public async Task<IActionResult> GetJson([Required] Hash hash)
     {
         var encoded = await dbContext.Payloads.AsNoTracking()
