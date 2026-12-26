@@ -12,6 +12,7 @@ const APP = `
   const page = "<p>solar field</p>".repeat(200)
   let state = "rendering"
   let rendered = 0
+  let visits = 0
 
   const routes = {
     "/": () => new Response(page, { headers: { ...html, "content-length": page.length } }),
@@ -39,11 +40,22 @@ const APP = `
         if (++rendered === 100) page.close()
       },
     }), { headers: html }),
+    "/visit": async (request) => {
+      const visit = ++visits
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      return new Response([visit, ...request.headers.keys()].join(), { headers: html })
+    },
+    "/api/visit": () => new Response(String(++visits), { headers: html }),
+    "/failing": () => new Response(String(++visits), { status: 500, headers: html }),
+    "/throwing": () => {
+      if (++visits === 1) throw new Error("render failed")
+      return new Response(String(visits), { headers: html })
+    },
     "/state": () => new Response(state),
     "/rendered": () => new Response(String(rendered)),
   }
 
-  export default { fetch: (request) => routes[new URL(request.url).pathname]() }
+  export default { fetch: (request) => routes[new URL(request.url).pathname](request) }
 `
 
 let dir: string
@@ -79,18 +91,30 @@ const raw = (target: string, host = "localhost") =>
 interface Options {
   method?: string
   encoding?: string
+  /** More header lines. */
+  headers?: string[]
   /** 1.0 leaves out the chunk sizes, so that the rest is the body as is. */
   version?: string
 }
 
 function open(
   target: string,
-  { method = "GET", encoding = "gzip", version = "1.0" }: Options = {}
+  {
+    method = "GET",
+    encoding = "gzip",
+    headers = [],
+    version = "1.0",
+  }: Options = {}
 ): net.Socket {
   const socket = net.connect(port, "127.0.0.1")
-  socket.write(
-    `${method} ${target} HTTP/${version}\r\nHost: localhost\r\nConnection: close\r\nAccept-Encoding: ${encoding}\r\n\r\n`
-  )
+  const lines = [
+    `${method} ${target} HTTP/${version}`,
+    "Host: localhost",
+    "Connection: close",
+    `Accept-Encoding: ${encoding}`,
+    ...headers,
+  ]
+  socket.write(`${lines.join("\r\n")}\r\n\r\n`)
   return socket
 }
 
@@ -276,5 +300,51 @@ describe("serve-prod", () => {
     // the end marker of a complete response
     expect(body.toString("latin1")).not.toMatch(/0\r\n\r\n$/)
     expect((await get("/")).head).toContain("200 ok")
+  })
+
+  describe("for a browser", () => {
+    const accept = "Accept: text/html,*/*;q=0.8"
+    const visit = async (target = "/visit", ...headers: string[]) => {
+      const response = await get(target, { headers: [accept, ...headers] })
+      return gunzipSync(response.body).toString()
+    }
+
+    it("renders a page once for visitors who aren't signed in", async () => {
+      const [first, second] = await Promise.all([
+        visit("/visit", "X-Of-First: 1", "Cookie: a=1"),
+        visit(),
+      ])
+      // without the headers of the visitor
+      expect(first).toBe("1,accept")
+      expect(second).toBe(first)
+      expect(await visit()).toBe(first)
+
+      const { head, body } = await get("/visit", { headers: [accept] })
+      expect(head).toContain("vary: accept-encoding")
+      expect(head).toContain(`content-length: ${body.length}`)
+    })
+
+    it("renders a page for each signed-in user", async () => {
+      expect(await visit()).toMatch(/^1,/)
+      expect(await visit("/visit", "Cookie: a=1; factorio_session=x")).toMatch(
+        /^2,.*cookie/
+      )
+      expect(await visit()).toMatch(/^1,/)
+    })
+
+    it.each(["/visit?a=1", "/api/visit", "/failing"])(
+      "doesn't keep %s",
+      async (target) => {
+        expect(await visit(target)).toMatch(/^1/)
+        expect(await visit(target)).toMatch(/^2/)
+      }
+    )
+
+    it("renders again after an exception", async () => {
+      expect((await get("/throwing", { headers: [accept] })).head).toContain(
+        " 500 "
+      )
+      expect(await visit("/throwing")).toBe("2")
+    })
   })
 })

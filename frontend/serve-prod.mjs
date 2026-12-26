@@ -125,6 +125,75 @@ function accepts(req, encoding) {
   ).test(accepted)
 }
 
+// A page is the same for every visitor who isn't signed in, so it's rendered once
+// for all who ask for it at the same time or in the next seconds. Signed-in users
+// always get a new page, or they'd miss a change that they have just made.
+const PAGE_MAX_AGE_MS = 10_000
+const PAGES_MAX_BYTES = 32_000_000
+
+const pages = new Map()
+let pagesBytes = 0
+
+function isShared(req, url) {
+  return (
+    req.method === "GET" &&
+    url.search === "" &&
+    !url.pathname.startsWith("/api/") &&
+    // set in src/routes/api/auth.$.ts
+    !/\bfactorio_session=/.test(req.headers.cookie ?? "") &&
+    (req.headers.accept ?? "").includes("text/html") &&
+    accepts(req, "gzip")
+  )
+}
+
+function forgetPage(key) {
+  pagesBytes -= pages.get(key)?.bytes ?? 0
+  pages.delete(key)
+}
+
+async function renderPage(url) {
+  // None of the visitor's other headers, because others get this page too. The
+  // host is in the URL.
+  const request = new Request(url, { headers: { accept: "text/html" } })
+  const response = await server.fetch(request)
+  const headers = Object.fromEntries(response.headers)
+  const body = Buffer.from(await response.arrayBuffer())
+  if (!isHtml(response) || body.length === 0) {
+    return { status: response.status, headers, body }
+  }
+  const compressedBody = await encoders.gzip(body)
+  headers.vary = headers.vary
+    ? `${headers.vary}, accept-encoding`
+    : "accept-encoding"
+  headers["content-encoding"] = "gzip"
+  headers["content-length"] = compressedBody.length
+  return { status: response.status, headers, body: compressedBody }
+}
+
+function getPage(url) {
+  const key = url.href
+  const known = pages.get(key)
+  if (known && Date.now() < known.expires) return known.page
+
+  forgetPage(key)
+  const entry = { page: renderPage(url), expires: Infinity, bytes: 0 }
+  pages.set(key, entry)
+  entry.page.then(
+    ({ status, headers, body }) => {
+      if (status !== 200 || !headers["content-encoding"]) return forgetPage(key)
+      entry.expires = Date.now() + PAGE_MAX_AGE_MS
+      entry.bytes = body.length
+      pagesBytes += body.length
+      for (const [oldest, { bytes }] of pages) {
+        if (pagesBytes <= PAGES_MAX_BYTES) break
+        if (bytes > 0) forgetPage(oldest)
+      }
+    },
+    () => forgetPage(key)
+  )
+  return entry.page
+}
+
 createServer(async (req, res) => {
   const base = `http://${req.headers.host}`
   // An exception in this async handler ends the process. "//" and a bad Host
@@ -150,6 +219,18 @@ createServer(async (req, res) => {
   }
 
   // 3) Fall through to the SSR handler (uses Web Fetch API).
+  if (isShared(req, url)) {
+    try {
+      const { status, headers, body } = await getPage(url)
+      res.writeHead(status, headers)
+      res.end(body)
+    } catch (err) {
+      console.error(err)
+      res.writeHead(500)
+      res.end(String(err))
+    }
+    return
+  }
   const headers = new Headers()
   for (const [k, v] of Object.entries(req.headers)) {
     if (Array.isArray(v)) v.forEach((vv) => headers.append(k, vv))
