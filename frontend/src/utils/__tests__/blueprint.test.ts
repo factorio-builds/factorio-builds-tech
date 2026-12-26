@@ -4,7 +4,7 @@ import {
   decodeBlueprint,
   getCountPerItem,
   isBook,
-  isValidBlueprint,
+  tryDecodeBlueprint,
 } from "../blueprint"
 import {
   yellowBeltBlueprintMock,
@@ -26,15 +26,16 @@ describe("blueprint utils", () => {
     expect(isBook(decodedRedBeltBP)).toEqual(false)
   })
 
-  it("returns true on a valid blueprint", () => {
-    expect(isValidBlueprint(yellowBeltBlueprintMock)).toEqual(true)
-    expect(isValidBlueprint(redBeltBlueprintMock)).toEqual(true)
-    expect(isValidBlueprint(beltBookMock)).toEqual(true)
-  })
+  it.each([yellowBeltBlueprintMock, redBeltBlueprintMock, beltBookMock])(
+    "returns the decoded blueprint of a valid string",
+    (encoded) => {
+      expect(tryDecodeBlueprint(encoded)).toEqual(decodeBlueprint(encoded))
+    }
+  )
 
-  it("returns false on an invalid blueprint", () => {
-    expect(isValidBlueprint(beltBookMock.slice(1))).toEqual(false)
-    expect(isValidBlueprint("asdf")).toEqual(false)
+  it("returns undefined for an invalid string", () => {
+    expect(tryDecodeBlueprint(beltBookMock.slice(1))).toBeUndefined()
+    expect(tryDecodeBlueprint("asdf")).toBeUndefined()
   })
 
   it("returns count of items", () => {

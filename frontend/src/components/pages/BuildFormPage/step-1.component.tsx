@@ -9,11 +9,10 @@ import {
 import { ICreatePayloadResult, IFullPayload } from "../../../types/models"
 import { http } from "../../../utils/http"
 import {
-  decodeBlueprint,
   isBlueprintItem,
   isBook,
   isPublishable,
-  isValidBlueprint,
+  tryDecodeBlueprint,
 } from "../../../utils/blueprint"
 import { tagsFromHeuristics } from "../../../utils/blueprint-heuristics"
 import FormError from "../../form/FormError"
@@ -84,15 +83,13 @@ const Step1: React.FC<IStep1Props> = (props) => {
   const error = createPayloadMutation.error ?? undefined
 
   const stepState: TStepState = useMemo(() => {
-    const isValid = isValidBlueprint(encoded)
+    const json = tryDecodeBlueprint(encoded)
 
-    if (!isValid) {
+    if (json === undefined) {
       return {
         isValid: false,
       }
     }
-
-    const json = decodeBlueprint(encoded)
 
     if (!isPublishable(json)) {
       return {

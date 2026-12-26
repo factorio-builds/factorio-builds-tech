@@ -1,6 +1,7 @@
 import { onlineManager } from "@tanstack/react-query"
 import { act, screen, waitFor } from "@testing-library/react"
 import { http, HttpResponse } from "msw"
+import pako from "pako"
 import {
   blueprint,
   blueprintPayload,
@@ -144,6 +145,19 @@ describe("pasting a blueprint string", () => {
       "totalling 2 entities.Found a single blueprint."
     )
     expect(button("Continue")).toBeEnabled()
+  })
+
+  it("decodes the string once", async () => {
+    const inflate = vi.spyOn(pako, "inflate")
+
+    await paste(single)
+
+    expect(button("Continue")).toBeEnabled()
+    // the empty field was decoded before the paste
+    const pasted = inflate.mock.calls.filter(
+      ([data]) => (data as Uint8Array).length > 0
+    )
+    expect(pasted).toHaveLength(1)
   })
 
   it("describes a book", async () => {
