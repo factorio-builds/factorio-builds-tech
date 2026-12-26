@@ -1,0 +1,69 @@
+diff --git a/FactorioBlueprintStringRenderer/src/com/demod/fbsr/app/WebAPIService.java b/FactorioBlueprintStringRenderer/src/com/demod/fbsr/app/WebAPIService.java
+index 7da0e7a..d881e86 100644
+--- a/FactorioBlueprintStringRenderer/src/com/demod/fbsr/app/WebAPIService.java
++++ b/FactorioBlueprintStringRenderer/src/com/demod/fbsr/app/WebAPIService.java
+@@ -1,5 +1,7 @@
+ package com.demod.fbsr.app;
+ 
++import java.awt.Graphics2D;
++import java.awt.RenderingHints;
+ import java.awt.image.BufferedImage;
+ import java.io.ByteArrayOutputStream;
+ import java.io.File;
+@@ -10,6 +12,7 @@ import java.util.ArrayList;
+ import java.util.List;
+ import java.util.Map.Entry;
+ import java.util.Optional;
++import java.util.OptionalInt;
+ import java.util.stream.Collectors;
+ 
+ import javax.imageio.ImageIO;
+@@ -58,6 +61,26 @@ public class WebAPIService extends AbstractIdleService {
+ 		return fileName;
+ 	}
+ 
++	private static OptionalInt multiply(OptionalInt value, int factor) {
++		return value.isPresent() ? OptionalInt.of(value.getAsInt() * factor) : value;
++	}
++
++	private static BufferedImage shrinkToFit(BufferedImage image, OptionalInt maxWidth, OptionalInt maxHeight) {
++		double scale = Math.min(maxWidth.orElse(Integer.MAX_VALUE) / (double) image.getWidth(),
++				maxHeight.orElse(Integer.MAX_VALUE) / (double) image.getHeight());
++		if (scale >= 1) {
++			return image;
++		}
++		int width = Math.max(1, (int) Math.round(image.getWidth() * scale));
++		int height = Math.max(1, (int) Math.round(image.getHeight() * scale));
++		BufferedImage small = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
++		Graphics2D g = small.createGraphics();
++		g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
++		g.drawImage(image, 0, 0, width, height, null);
++		g.dispose();
++		return small;
++	}
++
+ 	@Override
+ 	protected void shutDown() {
+ 		ServiceFinder.removeService(this);
+@@ -128,12 +151,19 @@ public class WebAPIService extends AbstractIdleService {
+ 
+ 					for (BSBlueprint blueprint : blueprints) {
+ 						try {
+-							RenderRequest request = new RenderRequest(blueprint, reporting);
++							RenderRequest request = new RenderRequest(blueprint, reporting, body);
++							// Sprites lose detail when they are drawn much smaller than they are. Drawing them
++							// larger and shrinking the result looks better, for a fraction of the full size.
++							OptionalInt maxWidth = request.getMaxWidth();
++							OptionalInt maxHeight = request.getMaxHeight();
++							int supersample = Math.max(1, body.optInt("supersample", 1));
++							request.setMaxWidth(multiply(maxWidth, supersample));
++							request.setMaxHeight(multiply(maxHeight, supersample));
+ 							RenderResult result = FBSR.renderBlueprintAsync(request).get();
+ 							renderTimes.add(result.renderTime);
+ 
+ 							if (body.optBoolean("return-single-image")) {
+-								returnSingleImage = result.image;
++								returnSingleImage = shrinkToFit(result.image, maxWidth, maxHeight);
+ 								break;
+ 							}
+ 

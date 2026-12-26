@@ -11,7 +11,7 @@ namespace FactorioTech.Core.Services;
 public partial class FbsrClient
 {
     /// <summary>
-    /// The request body of upstream FBSR's WebAPIService. Keys are kebab-case, and unknown keys are silently ignored.
+    /// The request body of upstream FBSR's WebAPIService. Unknown keys are silently ignored.
     /// </summary>
     public record RenderRequest
     {
@@ -23,6 +23,18 @@ public partial class FbsrClient
         // pointing at a hosted image link.
         [JsonPropertyName("return-single-image")]
         public bool ReturnSingleImage { get; init; } = true;
+
+        // Without a limit, the renderer returns up to 37 megapixels, only for us to scale them down.
+        // These need fbsr/patches/0003. A renderer without it ignores them.
+        [JsonPropertyName("max_width")]
+        public int MaxWidth { get; init; } = AppConfig.Rendering.MaxWidth;
+
+        [JsonPropertyName("max_height")]
+        public int MaxHeight { get; init; } = AppConfig.Rendering.MaxHeight;
+
+        // Draws at this multiple of the size and shrinks the result, which keeps small details smooth.
+        [JsonPropertyName("supersample")]
+        public int Supersample { get; init; } = 2;
     }
 
     [AutoConstructorInject("options.Value", "options", typeof(IOptions<AppConfig>))]
@@ -43,7 +55,7 @@ public partial class FbsrClient
         {
             Content = new StringContent(body, Encoding.UTF8, "application/json"),
         };
-        // the image can be larger than 50 MB, so it isn't buffered
+        // the image can be several megabytes, so it isn't buffered
         var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
 
         if (!response.IsSuccessStatusCode)
