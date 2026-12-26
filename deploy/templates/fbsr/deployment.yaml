@@ -30,6 +30,11 @@ spec:
               memory: 512Mi
             limits:
               memory: 2Gi
+          env:
+            # The image's options (fbsr/Dockerfile), with a heap that fits the
+            # memory limit above. With the image's 4 GB the container is killed.
+            - name: JAVA_TOOL_OPTIONS
+              value: "-Xmx1500m -XX:+UseG1GC -XX:SoftRefLRUPolicyMSPerMB=200 -XX:G1PeriodicGCInterval=60000"
           ports:
             - name: http
               containerPort: 8080
