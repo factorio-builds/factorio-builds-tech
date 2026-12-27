@@ -1,6 +1,7 @@
 using FactorioTech.Core.Domain;
 using Swashbuckle.AspNetCore.Annotations;
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 
 #pragma warning disable 8618 // Non-nullable property must contain a non-null value when exiting constructor. Consider declaring the property as nullable.
 
@@ -40,6 +41,8 @@ public class PayloadLinks
 [SwaggerDiscriminator("type")]
 [SwaggerSubType(typeof(BlueprintPayloadModel), DiscriminatorValue = "blueprint")]
 [SwaggerSubType(typeof(BookPayloadModel), DiscriminatorValue = "blueprint-book")]
+[JsonDerivedType(typeof(BlueprintPayloadModel))]
+[JsonDerivedType(typeof(BookPayloadModel))]
 public abstract class PayloadModelBase : ViewModelBase<PayloadLinks>
 {
     /// <summary>
