@@ -1,3 +1,4 @@
+import { fetchNewerToken } from "./auth"
 import { publicRuntimeConfig } from "./config"
 import type { IProblemDetails } from "../types/models"
 
@@ -73,12 +74,23 @@ async function request<T>(
     headers.Authorization = `Bearer ${opts.accessToken}`
   }
 
-  const res = await fetch(buildUrl(path, opts.params), {
-    method,
-    headers,
-    body,
-    signal: withServerTimeout(opts.signal),
-  })
+  const send = () =>
+    fetch(buildUrl(path, opts.params), {
+      method,
+      headers,
+      body,
+      signal: withServerTimeout(opts.signal),
+    })
+
+  let res = await send()
+
+  if (res.status === 401 && opts.accessToken) {
+    const newerToken = await fetchNewerToken(opts.accessToken)
+    if (newerToken) {
+      headers.Authorization = `Bearer ${newerToken}`
+      res = await send()
+    }
+  }
 
   let data: unknown
   if (res.status !== 204 && res.status !== 205) {
