@@ -49,7 +49,7 @@ RUN --mount=type=cache,target=/root/.m2 \
 #######################################################################
 # Runtime stage
 #######################################################################
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:25-jre
 
 # fontconfig: FBSR renders text labels via java.awt → needs a fontconfig setup.
 RUN apt-get update \
