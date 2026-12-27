@@ -1,8 +1,9 @@
 namespace FactorioTech.Core.Services;
 
 /// <summary>
-///     Processes large blueprints one at a time. A book with hundreds of blueprints takes about 500 MB of memory for a
-///     few seconds, so a few of them at once are more than the API has. Has to be registered as a singleton.
+///     Processes large blueprints one at a time. A book with hundreds of blueprints takes more than 100 MB of memory
+///     and most of the processors for a second, so a few of them at once would slow down everyone else. Has to be
+///     registered as a singleton.
 /// </summary>
 public class PayloadQueue
 {
