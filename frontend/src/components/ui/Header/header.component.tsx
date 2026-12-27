@@ -1,12 +1,18 @@
 import React, { useCallback } from "react"
+import dynamic from "../../../lib/dynamic"
 import Link from "../../../lib/Link"
 import { useRouter } from "../../../lib/router"
 import { Media } from "../../../design/styles/media"
 import Burger from "../../../icons/burger"
 import { useAppDispatch, useAppSelector } from "../../../redux/store"
 import Container from "../Container"
-import UserDropdown from "../UserDropdown"
 import * as S from "./header.styles"
+
+// The menu needs a large library, and only signed-in users see it. If it can't
+// be loaded, the rest of the page still works.
+const UserDropdown = dynamic(() =>
+  import("../UserDropdown").catch(() => ({ default: () => null }))
+)
 
 const Header = React.forwardRef<HTMLElement>(function Header(_, ref) {
   const dispatch = useAppDispatch()

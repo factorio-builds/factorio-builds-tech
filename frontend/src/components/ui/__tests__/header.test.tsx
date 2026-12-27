@@ -26,7 +26,7 @@ describe("Header", () => {
       preloadedState: loggedIn,
     })
 
-    await user.click(screen.getByRole("button", { name: /alice/ }))
+    await user.click(await screen.findByRole("button", { name: /alice/ }))
     await user.click(screen.getByRole("menuitem", { name: "my builds" }))
 
     await waitFor(() => expect(currentUrl()).toBe("/alice/builds"))
@@ -38,7 +38,8 @@ describe("Header", () => {
       preloadedState: loggedIn,
     })
 
-    screen.getByRole("button", { name: /alice/ }).focus()
+    const button = await screen.findByRole("button", { name: /alice/ })
+    button.focus()
     await user.keyboard("{Enter}")
     expect(screen.getAllByRole("menuitem")).toHaveLength(2)
     await user.keyboard("{Escape}")
