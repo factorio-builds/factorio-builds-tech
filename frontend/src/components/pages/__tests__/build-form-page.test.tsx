@@ -343,6 +343,73 @@ describe("creating a build", () => {
     }
   )
 
+  describe("when the blueprint is already published", () => {
+    const refuse = (details: Record<string, string> = {}) =>
+      server.use(
+        http.post(api("/builds"), () =>
+          HttpResponse.json(
+            {
+              type: "DuplicateHash",
+              details: {
+                owner_id: loggedIn.auth!.user!.id,
+                owner_slug: "alice",
+                slug: "solar-field",
+                ...details,
+              },
+            },
+            { status: 409 }
+          )
+        ),
+        http.get(api("/builds/alice/solar-field"), () =>
+          HttpResponse.json(fullBuild(blueprintPayload()))
+        )
+      )
+
+    const saveWithoutAnswer = async () => {
+      const page = await openSavableForm()
+      server.use(http.post(api("/builds"), () => HttpResponse.error()))
+      await page.user.click(button("Save build"))
+      expect(await screen.findByText(unreachable)).toBeInTheDocument()
+      return page
+    }
+
+    it("opens the build if the answer to the first try was lost", async () => {
+      const { user, currentUrl } = await saveWithoutAnswer()
+      refuse()
+
+      await user.click(button("Save build"))
+
+      await waitFor(() => expect(currentUrl()).toBe("/alice/solar-field"))
+    })
+
+    it.each([
+      ["somebody else's", { owner_id: "bob", owner_slug: "bob" }],
+      ["an older one", { slug: "my-first-field" }],
+    ])("shows an error if the build is %s", async (_, details) => {
+      const { user, currentUrl } = await saveWithoutAnswer()
+      refuse(details)
+
+      await user.click(button("Save build"))
+
+      expect(
+        await screen.findByText("Error: something unexpected happened.")
+      ).toBeInTheDocument()
+      expect(currentUrl()).toBe("/build/create")
+    })
+
+    it("shows an error if the first try is refused", async () => {
+      const { user, currentUrl } = await openSavableForm()
+      refuse()
+
+      await user.click(button("Save build"))
+
+      expect(
+        await screen.findByText("Error: something unexpected happened.")
+      ).toBeInTheDocument()
+      expect(currentUrl()).toBe("/build/create")
+    })
+  })
+
   it("goes to the cover page without saving", async () => {
     const forms = captureForm("post", api("/builds"))
     const { user } = await openSavableForm()
