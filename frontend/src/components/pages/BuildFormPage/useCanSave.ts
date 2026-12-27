@@ -33,7 +33,9 @@ function useCanSave(
     formikProps.values.cover.hash,
   ])
   const { loaded: renderIsReady, error: renderFailed } = useImage(
-    selectedImageHref || undefined
+    selectedImageHref || undefined,
+    // the build can't be saved without it
+    { retry: true }
   )
 
   const { __operation, cover } = formikProps.values
