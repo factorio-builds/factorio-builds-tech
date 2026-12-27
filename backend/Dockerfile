@@ -51,7 +51,7 @@ RUN dotnet test --no-restore --no-build --configuration Release \
         --verbosity normal --filter Type=Fast
 
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 as identity
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 as identity
 ENV ASPNETCORE_URLS=http://*:8080
 EXPOSE 8080
 WORKDIR /app
@@ -59,7 +59,7 @@ COPY --from=publish /app/publish/identity .
 ENTRYPOINT [ "dotnet", "FactorioTech.Identity.dll" ]
 
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 as api
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 as api
 ENV ASPNETCORE_URLS=http://*:8080
 EXPOSE 8080
 WORKDIR /app
