@@ -87,10 +87,10 @@ public static class FactorioApi
         [JsonPropertyName("item")]
         public override string Item { get; init; } = "blueprint";
 
-        [JsonPropertyName("entities")]
+        [JsonPropertyName("entities"), JsonConverter(typeof(ItemList<Entity>.Converter))]
         public IEnumerable<Entity> Entities { get; init; } = Enumerable.Empty<Entity>();
 
-        [JsonPropertyName("tiles")]
+        [JsonPropertyName("tiles"), JsonConverter(typeof(ItemList<Tile>.Converter))]
         public IEnumerable<Tile> Tiles { get; init; } = Enumerable.Empty<Tile>();
     }
 

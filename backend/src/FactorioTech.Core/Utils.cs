@@ -28,8 +28,9 @@ public static class Utils
     private static IconType ToIconType(string? signalType) =>
         signalType is "virtual" or "virtual-signal" ? IconType.Virtual : IconType.Item;
 
-    public static IReadOnlyDictionary<string, int> ToItemStats(this IEnumerable<FactorioApi.Item>? items) =>
-        items?.GroupBy(e => e.Name)
+    public static IReadOnlyDictionary<string, int> ToItemStats<T>(this IEnumerable<T>? items) where T : FactorioApi.Item =>
+        (items as ItemList<T>)?.Stats
+        ?? items?.GroupBy(e => e.Name)
             .OrderByDescending(g => g.Count())
             .ToDictionary(g => g.Key.ToLowerInvariant(), g => g.Count())
         ?? new Dictionary<string, int>(0);
