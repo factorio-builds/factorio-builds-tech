@@ -184,6 +184,22 @@ public class PayloadEndpointsTests
         json.GetProperty("blueprint").GetProperty("label").GetString().Should().Be("Raw");
     }
 
+    [Fact]
+    public async Task Raw_ShouldBeCompressed_WhenTheClientAcceptsIt()
+    {
+        var (client, _) = await api.CreateUser();
+        var encoded = await UniqueBlueprint.Encode();
+        var hash = await client.CreatePayload(encoded);
+        var request = new HttpRequestMessage(HttpMethod.Get, $"/payloads/{hash}/raw") { Headers = { { "Accept-Encoding", "br" } } };
+
+        var response = await client.SendAsync(request);
+
+        response.Content.Headers.ContentEncoding.Should().Equal("br");
+        response.Headers.Vary.Should().Contain("Accept-Encoding").And.Contain("Origin");
+        await using var body = new BrotliStream(await response.Content.ReadAsStreamAsync(), CompressionMode.Decompress);
+        (await new StreamReader(body).ReadToEndAsync()).Should().Be(encoded);
+    }
+
     /// <summary>
     ///     Only an answer to a request with an origin has the CORS headers. Without `Vary`, a browser that opened the
     ///     address reuses that answer for the website, and then refuses it because the CORS headers are missing.

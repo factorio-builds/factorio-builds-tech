@@ -53,7 +53,8 @@ public class Startup
         services.AddResponseCompression(options =>
         {
             options.EnableForHttps = true;
-            options.MimeTypes = new[] { MediaTypeNames.Application.Json, "application/problem+json" };
+            // a blueprint string is plain text. It's compressed already, but its base64 makes it a third larger again
+            options.MimeTypes = new[] { MediaTypeNames.Application.Json, "application/problem+json", MediaTypeNames.Text.Plain };
         });
 
         services.AddControllers().AddJsonOptions(options =>
