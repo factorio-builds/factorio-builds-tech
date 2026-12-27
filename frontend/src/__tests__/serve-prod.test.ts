@@ -173,7 +173,8 @@ describe("serve-prod", () => {
   })
 
   afterEach(() => {
-    child.kill()
+    // not SIGTERM, which waits for the responses that never end
+    child.kill("SIGKILL")
     fs.rmSync(dir, { recursive: true })
   })
 
@@ -185,6 +186,18 @@ describe("serve-prod", () => {
   ])("answers 400 to %s and stays up", async (_, request) => {
     expect(await send(request)).toMatch(/^HTTP\/1\.1 400 /)
     expect(await send(raw("/"))).toMatch(/^HTTP\/1\.1 200 /)
+  })
+
+  it("stops when it's asked to, after the responses in progress", async () => {
+    const exitCode = new Promise((resolve) => child.once("exit", resolve))
+    const visit = get("/visit")
+    await vi.waitFor(async () =>
+      expect((await get("/state")).head).toContain(" 200 ")
+    )
+    child.kill("SIGTERM")
+
+    expect(gunzipSync((await visit).body).toString()).toMatch(/^1/)
+    expect(await exitCode).toBe(0)
   })
 
   it("closes a file when the client hangs up", async () => {

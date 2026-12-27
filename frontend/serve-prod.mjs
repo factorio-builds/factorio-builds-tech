@@ -211,7 +211,7 @@ function getPage(requestUrl) {
   return entry.page
 }
 
-createServer(async (req, res) => {
+const httpServer = createServer(async (req, res) => {
   const base = `http://${req.headers.host}`
   // An exception in this async handler ends the process. "//" and a bad Host
   // header are enough to make new URL() throw.
@@ -296,6 +296,15 @@ createServer(async (req, res) => {
     res.writeHead(500)
     res.end(String(err))
   }
-}).listen(port, () => {
+})
+
+httpServer.listen(port, () => {
   console.log(`TSS prod server: http://localhost:${port}`)
 })
+
+// In a container this is process 1, which ignores these signals unless it
+// handles them. Docker then waits 10 seconds, and kills it in the middle of the
+// responses that are left.
+for (const signal of ["SIGTERM", "SIGINT"]) {
+  process.once(signal, () => httpServer.close(() => process.exit()))
+}
