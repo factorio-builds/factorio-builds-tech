@@ -33,8 +33,7 @@ interface IMenuProps extends TreeProps<TUknownObject> {
 }
 
 interface IMenuButton
-  extends Omit<IDropdownProps, "children">,
-    MenuTriggerProps {
+  extends Omit<IDropdownProps, "children">, MenuTriggerProps {
   triggerElement: React.ReactNode
   children: CollectionChildren<TUknownObject>
   onAction: (key?: any) => void
@@ -107,7 +106,6 @@ function MenuPopup(props: IMenuProps) {
               key={item.key}
               item={item}
               state={state}
-              onAction={props.onAction}
               onClose={props.onClose}
             />
           ))}
@@ -121,19 +119,18 @@ function MenuPopup(props: IMenuProps) {
 interface IMenuItem {
   item: Node<TUknownObject>
   state: TreeState<TUknownObject>
-  onAction: () => void
   onClose: () => void
 }
 
-function MenuItem({ item, state, onAction, onClose }: IMenuItem) {
-  // Get props for the menu item element
+function MenuItem({ item, state, onClose }: IMenuItem) {
+  // Get props for the menu item element. The menu itself already has onAction,
+  // so with another one here, every action would run twice.
   const ref = React.useRef<HTMLLIElement>(null)
   const { menuItemProps } = useMenuItem(
     {
       key: item.key,
       // @ts-ignore
       isDisabled: item.isDisabled,
-      onAction,
       onClose,
     },
     state,
