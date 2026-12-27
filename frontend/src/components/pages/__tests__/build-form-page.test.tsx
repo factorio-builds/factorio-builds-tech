@@ -541,6 +541,31 @@ describe("creating a build", () => {
 })
 
 describe("editing a build", () => {
+  it("shows the form once a long outage is over", async () => {
+    const payload = blueprintPayload()
+    let requests = 0
+    server.use(
+      http.get(api(`/payloads/${payload.hash}`), () => {
+        requests++
+        return HttpResponse.error()
+      })
+    )
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    await renderWithProviders(
+      <BuildFormPage type="EDIT" build={fullBuild(payload)} />,
+      { preloadedState: loggedIn, url: "/alice/solar-field/edit" }
+    )
+    await act(() => vi.advanceTimersByTimeAsync(60_000))
+    expect(requests).toBeGreaterThan(5)
+    expect(screen.queryByLabelText(/^Title/)).not.toBeInTheDocument()
+
+    servePayload(payload)
+    await act(() => vi.advanceTimersByTimeAsync(8_000))
+    vi.useRealTimers()
+
+    expect(await screen.findByLabelText(/^Title/)).toBeInTheDocument()
+  })
+
   it("waits for a new cover before it can be saved", async () => {
     const payload = blueprintPayload()
     const build = fullBuild(payload)
