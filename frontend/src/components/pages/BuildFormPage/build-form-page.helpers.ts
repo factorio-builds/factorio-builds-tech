@@ -5,6 +5,7 @@ import {
   IEditBuildRequest,
   IEditableBuild,
 } from "../../../types/models"
+import { HttpError } from "../../../utils/http"
 import { IFormValues, IValidFormValues } from "./build-form-page.d"
 
 const baseInitialValues: IFormValues = {
@@ -118,4 +119,19 @@ export const toPatchFormData = (formValues: IValidFormValues): FormData => {
   }
 
   return toFormDataInner(request)
+}
+
+interface ISavedBuild {
+  owner_id: string
+  owner_slug: string
+  slug: string
+}
+
+/** The build that already has this blueprint, if that's why the API refused it. */
+export const toSavedBuild = (error: HttpError): ISavedBuild | undefined => {
+  const { status, data } = error.response
+  const problem = data as { type?: string; details?: ISavedBuild } | undefined
+  return status === 409 && problem?.type === "DuplicateHash"
+    ? problem.details
+    : undefined
 }
