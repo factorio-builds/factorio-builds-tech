@@ -162,6 +162,31 @@ public class BlueprintConverterTests
 
     [Fact]
     [Trait("Type", "Fast")]
+    public async Task EntitiesAndTilesAreEncodedWithAllOfTheirProperties()
+    {
+        // The hash of a blueprint in a book depends on every character of this
+        const string expected =
+            @"{""blueprint"":{""item"":""blueprint"","
+            + @"""entities"":[{""name"":""pipe"",""position"":{""x"":1,""y"":-0.5},""entity_number"":1,""note"":""\u00E9"",""filters"":[{""count"":1.50,""name"":null}]},"
+            + @"{""name"":""inserter"",""position"":{""x"":0,""y"":0}},{""name"":""inserter"",""position"":{""x"":0,""y"":0}}],"
+            + @"""tiles"":[{""name"":""concrete"",""position"":{""x"":2,""y"":3}}],"
+            + @"""version"":1}}";
+        var converter = new BlueprintConverter();
+        var envelope = await converter.Decode(EncodeJson(
+            @"{""blueprint"":{""version"":1,"
+            + @"""tiles"":[{""position"":{""x"":2,""y"":3},""name"":""concrete""}],"
+            + @"""entities"":[{""entity_number"":1,""name"":""pipe"",""position"":{""x"":1.0,""y"":-0.5},""note"":""é"",""filters"":[{""count"":1.50,""name"":null}]},"
+            + @"{""name"":""inserter""},{""name"":""inserter""}]}}"));
+
+        using var json = new StreamReader(converter.OpenJson(await converter.Encode(envelope)));
+
+        (await json.ReadToEndAsync()).Should().Be(expected);
+        envelope.Blueprint!.Entities.ToItemStats().Should().Equal(new Dictionary<string, int> { ["inserter"] = 2, ["pipe"] = 1 });
+        envelope.Blueprint!.Tiles.ToItemStats().Should().Equal(new Dictionary<string, int> { ["concrete"] = 1 });
+    }
+
+    [Fact]
+    [Trait("Type", "Fast")]
     public async Task DecompressionIsLimited()
     {
         await using var limited = new LimitedReadStream(new MemoryStream(new byte[100]), 99);
@@ -173,15 +198,20 @@ public class BlueprintConverterTests
     [Trait("Type", "Fast")]
     public async Task InvalidJsonIsTruncatedInTheErrorMessage()
     {
-        await using var compressed = new MemoryStream();
-        await using (var compresser = new DeflaterOutputStream(compressed))
-        {
-            await compresser.WriteAsync(Encoding.UTF8.GetBytes(new string('x', 100_000)));
-        }
-
-        var encoded = "0" + Convert.ToBase64String(compressed.ToArray());
+        var encoded = EncodeJson(new string('x', 100_000));
 
         (await new BlueprintConverter().Invoking(c => c.Decode(encoded)).Should().ThrowAsync<Exception>())
             .Which.Message.Length.Should().BeLessThan(2000);
+    }
+
+    private static string EncodeJson(string json)
+    {
+        using var compressed = new MemoryStream();
+        using (var compresser = new DeflaterOutputStream(compressed))
+        {
+            compresser.Write(Encoding.UTF8.GetBytes(json));
+        }
+
+        return "0" + Convert.ToBase64String(compressed.ToArray());
     }
 }
