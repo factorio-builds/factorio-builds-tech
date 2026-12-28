@@ -227,14 +227,14 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Login to AKS
-        uses: azure/aks-set-context@v1.1
+        uses: azure/aks-set-context@v3.2
         with:
             creds: "${{ secrets.AZURE_CREDENTIALS }}"
             resource-group: ${{ secrets.AKS_RESOURCE_GROUP }}
             cluster-name: ${{ secrets.AKS_CLUSTER_NAME }}
 
       - name: Install Helm
-        uses: azure/setup-helm@v1.1
+        uses: azure/setup-helm@v3.5
 
       - name: Package Helm chart
         run: |
