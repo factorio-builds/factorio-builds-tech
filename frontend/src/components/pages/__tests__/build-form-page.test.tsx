@@ -29,6 +29,9 @@ vi.mock("../../form/MarkdownEditor", () => ({
 }))
 
 beforeEach(() => {
+  server.use(
+    http.get("*/api/auth/me", () => HttpResponse.json(null, { status: 401 }))
+  )
   stubImage()
   URL.createObjectURL = () => "blob:preview"
 })
@@ -181,7 +184,10 @@ describe("pasting a blueprint string", () => {
   })
 
   it.each([
-    [401, "Error: unauthentified, please log in."],
+    [
+      401,
+      "You're logged out. Log in again in another tab, then try here.",
+    ],
     [500, "Error: something unexpected happened."],
   ])("explains a %i from the API", async (status, message) => {
     vi.spyOn(console, "error").mockImplementation(() => {})

@@ -1,4 +1,5 @@
 import { useMemo } from "react"
+import { useAppSelector } from "../../../redux/store"
 import { HttpError } from "../../../utils/http"
 import * as S from "./form-error.styles"
 
@@ -8,6 +9,7 @@ interface IFormErrorProps {
 }
 
 const FormError = (props: IFormErrorProps): JSX.Element => {
+  const wasLoggedIn = useAppSelector((s) => Boolean(s.auth?.user))
   const message = useMemo(() => {
     if (props.message) {
       return `Error: ${props.message}`
@@ -18,11 +20,13 @@ const FormError = (props: IFormErrorProps): JSX.Element => {
     }
 
     if (props.error.response.status === 401) {
-      return "Error: unauthentified, please log in."
+      return wasLoggedIn
+        ? "You're logged out. Log in again in another tab, then try here."
+        : "You're logged out. Log in first."
     }
 
     return "Error: something unexpected happened."
-  }, [props.error, props.message])
+  }, [props.error, props.message, wasLoggedIn])
 
   return <S.FormErrorWrapper>{message}</S.FormErrorWrapper>
 }

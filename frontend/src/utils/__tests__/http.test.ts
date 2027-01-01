@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { delay, http as mock, HttpResponse } from "msw"
 import { api, server } from "../../test/server"
+import * as auth from "../auth"
 import { http, HttpError } from "../http"
 
 describe("http", () => {
@@ -149,5 +150,48 @@ describe("http", () => {
     const error = await http.get("/x").catch((err) => err)
 
     expect(error.response).toEqual({ status: 502, data: undefined })
+  })
+
+  describe("when the token has expired", () => {
+    let sent: Array<[string | null, string]>
+
+    beforeEach(() => {
+      sent = []
+      server.use(
+        mock.post(api("/builds"), async ({ request }) => {
+          const token = request.headers.get("authorization")
+          sent.push([token, await request.text()])
+          return token === "Bearer new"
+            ? HttpResponse.json({ ok: true })
+            : HttpResponse.json({}, { status: 401 })
+        })
+      )
+    })
+    afterEach(() => vi.restoreAllMocks())
+
+    const save = () =>
+      http.post("/builds", { data: { title: "a" }, accessToken: "old" })
+
+    it("sends the request again with a newer one", async () => {
+      vi.spyOn(auth, "fetchNewerToken").mockResolvedValue("new")
+
+      expect((await save()).data).toEqual({ ok: true })
+      expect(sent).toEqual([
+        ["Bearer old", '{"title":"a"}'],
+        ["Bearer new", '{"title":"a"}'],
+      ])
+    })
+
+    it("fails when there is none, or when it's refused too", async () => {
+      const newer = vi.spyOn(auth, "fetchNewerToken")
+
+      newer.mockResolvedValue(undefined)
+      await expect(save()).rejects.toMatchObject({ response: { status: 401 } })
+      expect(sent).toHaveLength(1)
+
+      newer.mockResolvedValue("refused")
+      await expect(save()).rejects.toMatchObject({ response: { status: 401 } })
+      expect(sent).toHaveLength(3)
+    })
   })
 })
