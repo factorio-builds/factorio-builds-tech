@@ -58,19 +58,20 @@ public partial class PayloadController : ControllerBase
         Response.Headers.CacheControl = "private, max-age=3600";
         Response.Headers.Vary = "Origin";
 
+        if (!includeEncoded)
+        {
+            var payloadGraph = await payloadGraphService.GetGraph(payload);
+            return Ok(payloadGraph.ToViewModelWithoutEncoded(Url, includeChildren));
+        }
+
         if (!includeChildren)
         {
             var payloadGraph = await payloadGraphService.GetGraph(payload);
-            return Ok(includeEncoded
-                ? payloadGraph.ToViewModel(Url, payload.Encoded)
-                : payloadGraph.ToViewModelWithoutEncoded(Url, includeChildren: false));
+            return Ok(payloadGraph.ToViewModel(Url, payload.Encoded));
         }
 
-        // todo: don't read the strings of the children when they aren't included
         var (graph, encodedByHash) = await payloadGraphService.GetGraphWithEncoded(payload);
-        return Ok(includeEncoded
-            ? graph.ToViewModel(Url, encodedByHash)
-            : graph.ToViewModelWithoutEncoded(Url, includeChildren: true));
+        return Ok(graph.ToViewModel(Url, encodedByHash));
     }
 
     /// <summary>
