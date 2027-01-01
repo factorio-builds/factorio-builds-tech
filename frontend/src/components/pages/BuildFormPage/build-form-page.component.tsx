@@ -9,6 +9,7 @@ import {
   IThinBuild,
 } from "../../../types/models"
 import { http, HttpError } from "../../../utils/http"
+import { retryUntilAnswered } from "../../../utils/retry"
 import Container from "../../ui/Container"
 import LayoutDefault from "../../ui/LayoutDefault"
 import {
@@ -63,6 +64,7 @@ const BuildFormPage: React.FC<TBuildFormPage> = (props) => {
       return res.data
     },
     enabled: props.type === "EDIT" && Boolean(editHash),
+    ...retryUntilAnswered,
   })
 
   const payloadData = step1Payload ?? payloadQuery.data
