@@ -105,11 +105,13 @@ public partial class BuildController : ControllerBase
         [Required] string slug,
         [FromQuery(Name = "include_encoded")] bool includeEncoded = true)
     {
-        var (build, currentUserIsFollower) = await buildService.GetDetails(owner, slug, User);
-        if (build?.LatestVersion?.Payload == null)
+        var (build, currentUserIsFollower) = await buildService.GetDetails(owner, slug, User, includeEncoded);
+        if (build?.LatestVersion == null)
             return NotFound();
 
-        var payload = await payloadGraphService.GetGraph(build.LatestVersion.Payload);
+        var payload = build.LatestVersion.Payload != null
+            ? await payloadGraphService.GetGraph(build.LatestVersion.Payload)
+            : await payloadGraphService.GetGraph(build.LatestVersion.Hash);
         return Ok(build.ToFullViewModel(Url, payload, currentUserIsFollower, includeEncoded));
     }
 

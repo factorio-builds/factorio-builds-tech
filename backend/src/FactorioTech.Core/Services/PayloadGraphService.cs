@@ -30,9 +30,19 @@ public partial class PayloadGraphService
     /// <summary>
     ///     Get the graph of a payload, without the encoded strings of its descendants.
     /// </summary>
-    public async Task<PayloadGraph> GetGraph(Payload payload)
+    public Task<PayloadGraph> GetGraph(Payload payload) =>
+        GetGraph(payload.Hash, () => Task.FromResult(payload));
+
+    /// <summary>
+    ///     Get the graph of an existing payload, without the encoded strings of its descendants. The payload, which
+    ///     can be several megabytes, is only loaded from the database when its graph isn't stored.
+    /// </summary>
+    public Task<PayloadGraph> GetGraph(Hash hash) =>
+        GetGraph(hash, () => dbContext.Payloads.AsNoTracking().FirstAsync(p => p.Hash == hash));
+
+    private async Task<PayloadGraph> GetGraph(Hash hash, Func<Task<Payload>> loadPayload)
     {
-        var (stored, isAvailable) = await TryLoad(payload.Hash);
+        var (stored, isAvailable) = await TryLoad(hash);
         if (stored != null)
             return stored;
 
@@ -42,12 +52,12 @@ public partial class PayloadGraphService
             if (isAvailable)
             {
                 // another request may have stored it in the meantime
-                (stored, isAvailable) = await TryLoad(payload.Hash);
+                (stored, isAvailable) = await TryLoad(hash);
                 if (stored != null)
                     return stored;
             }
 
-            var (graph, _) = await Compute(payload);
+            var (graph, _) = await Compute(await loadPayload());
             if (isAvailable)
                 await Save(graph);
 
