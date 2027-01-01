@@ -38,8 +38,7 @@ public class BuildsModel : ViewModelBase<BuildsLinks>
     public int CurrentCount { get; set; }
 
     /// <summary>
-    ///     The total count of matching results.
-    ///     TODO: currently this is the absolute total number of builds without any filtering applied.
+    ///     The total count of matching results, on all pages.
     /// </summary>
     [Required]
     public int TotalCount { get; set; }

@@ -12,6 +12,8 @@ export interface IUserBuildListPageProps {
   user: string
   // the first page
   builds: IThinBuild[]
+  // of all pages
+  totalCount: number
   hasMore: boolean
 }
 
@@ -53,7 +55,11 @@ function UserBuildListPage(props: IUserBuildListPageProps): JSX.Element {
   return (
     <LayoutDefault>
       <Container size="medium" direction="column">
-        <BuildList items={builds} hasMore={nextPage !== null} />
+        <BuildList
+          items={builds}
+          // a build can be added or deleted before the last page is loaded
+          totalCount={nextPage === null ? builds.length : props.totalCount}
+        />
         {nextPage !== null && (
           <S.More>
             {status === "error" && (
