@@ -105,6 +105,8 @@ namespace FactorioTech.Core.Data.Migrations
 
                     NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("SearchVector"), "GIN");
 
+                    b.HasIndex("Title");
+
                     b.HasIndex("NormalizedOwnerSlug", "NormalizedSlug")
                         .IsUnique();
 

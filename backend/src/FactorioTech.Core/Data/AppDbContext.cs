@@ -55,6 +55,7 @@ public class AppDbContext : IdentityContext
         {
             entity.HasAlternateKey(e => new { e.OwnerId, e.NormalizedSlug });
             entity.HasIndex(e => new { e.NormalizedOwnerSlug, e.NormalizedSlug }).IsUnique();
+            entity.HasIndex(e => e.Title);
 
             entity.HasOne(e => e.LatestVersion!).WithMany()
                 .HasForeignKey(e => e.LatestVersionId)
