@@ -28,7 +28,8 @@ public partial class FollowerService
             .ToListAsync();
     }
 
-    public async Task<bool?> Follow(string owner, string slug, ClaimsPrincipal principal)
+    /// <returns>The number of followers, or null if the build doesn't exist</returns>
+    public async Task<int?> Follow(string owner, string slug, ClaimsPrincipal principal)
     {
         var buildId = await TryFindBuildId(owner, slug);
         if (buildId == Guid.Empty)
@@ -44,7 +45,7 @@ public partial class FollowerService
             .FirstOrDefaultAsync(f => f.BuildId == buildId && f.UserId == userId);
 
         if (existing != null)
-            return false;
+            return await GetFollowerCount(buildId);
 
         await using var tx = await dbContext.Database.BeginTransactionAsync();
 
@@ -63,16 +64,17 @@ public partial class FollowerService
         {
             // swallow unique key violations
             logger.LogWarning("Tried to add existing follower {UserId} to build {BuildId}", userId, buildId);
-            return false;
+            return await GetFollowerCount(buildId);
         }
 
         await UpdateFollowerCount(buildId, 1);
         await tx.CommitAsync();
 
-        return true;
+        return await GetFollowerCount(buildId);
     }
 
-    public async Task<bool?> Unfollow(string owner, string slug, ClaimsPrincipal principal)
+    /// <returns>The number of followers, or null if the build doesn't exist</returns>
+    public async Task<int?> Unfollow(string owner, string slug, ClaimsPrincipal principal)
     {
         var buildId = await TryFindBuildId(owner, slug);
         if (buildId == Guid.Empty)
@@ -86,7 +88,7 @@ public partial class FollowerService
             .FirstOrDefaultAsync(f => f.BuildId == buildId && f.UserId == userId);
 
         if (existing == null)
-            return false;
+            return await GetFollowerCount(buildId);
 
         await using var tx = await dbContext.Database.BeginTransactionAsync();
 
@@ -99,19 +101,25 @@ public partial class FollowerService
         {
             // swallow concurrency exception
             logger.LogWarning("Tried to remove follower {UserId} from build {BuildId}", userId, buildId);
-            return false;
+            return await GetFollowerCount(buildId);
         }
 
         await UpdateFollowerCount(buildId, -1);
         await tx.CommitAsync();
 
-        return true;
+        return await GetFollowerCount(buildId);
     }
 
     // changed in the database, so that concurrent requests don't overwrite each other
     private Task UpdateFollowerCount(Guid buildId, int change) =>
         dbContext.Database.ExecuteSqlInterpolatedAsync(
             $@"UPDATE ""Builds"" SET ""FollowerCount"" = ""FollowerCount"" + {change} WHERE ""BuildId"" = {buildId}");
+
+    private async Task<int?> GetFollowerCount(Guid buildId) =>
+        await dbContext.Builds.AsNoTracking()
+            .Where(b => b.BuildId == buildId)
+            .Select(b => (int?)b.FollowerCount)
+            .FirstOrDefaultAsync();
 
     private async Task<Guid> TryFindBuildId(string owner, string slug) =>
         await dbContext.Builds.AsNoTracking()
